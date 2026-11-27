@@ -80,6 +80,7 @@ fn swap(c: &mut WindowCanvas, spent: &mut Duration) {
 /// The top panel's texture a GPU core's frames are copied into, the size of its framebuffer.
 struct Hw {
     texture: Texture,
+    gl_tex: u32,
     size: (u32, u32),
 }
 fn upload(
@@ -453,12 +454,20 @@ impl Screens {
                 .create_texture_static(PixelFormatEnum::RGBA32, frame.size.0, frame.size.1)
                 .map_err(|e| e.to_string())?;
             texture.set_blend_mode(BlendMode::None);
+            // SAFETY: binds the renderer's own texture on its context to read its GL name once.
+            let gl_tex = unsafe {
+                texture.gl_bind_texture();
+                let id = nibcase_libretro::current_texture_2d();
+                texture.gl_unbind_texture();
+                id?
+            };
             eprintln!(
                 "nibcase: drawing frames from the GPU ({} x {}, copied on it)",
                 frame.size.0, frame.size.1
             );
             self.hw = Some(Hw {
                 texture,
+                gl_tex,
                 size: frame.size,
             });
         }
@@ -467,7 +476,7 @@ impl Screens {
         // the copy writes into it there.
         let copied = unsafe {
             hw.texture.gl_bind_texture();
-            let copied = nibcase_libretro::copy_shared_frame(frame, size.0, size.1);
+            let copied = nibcase_libretro::copy_shared_frame(frame, hw.gl_tex, size.0, size.1);
             hw.texture.gl_unbind_texture();
             copied
         };
@@ -485,9 +494,16 @@ impl Screens {
         let v = self.top;
         let dst = on(v, destination(&shape, aspect, fit, tv));
         let c = &mut self.canvases[v.canvas];
-        c.set_clip_rect(Some(native(v.rect)));
         c.set_draw_color(Color::BLACK);
-        c.fill_rect(native(v.rect))?;
+        if self.top.canvas != self.bottom.canvas {
+            // Dedicated top panel: glClear discards the tile buffer on Mali instead of shading a
+            // blended full-screen quad with fill_rect.
+            c.set_clip_rect(None);
+            c.clear();
+        } else {
+            c.set_clip_rect(Some(native(v.rect)));
+            c.fill_rect(native(v.rect))?;
+        }
         // The frame's bottom row is the buffer's first: drawn turned the right way up.
         c.copy_ex(
             &hw.texture,

@@ -187,14 +187,18 @@ pub fn hidden_option(core: &str, key: &str) -> bool {
 /// extension the core blits, on the GPU: 12.7 ms, the picture the same (docs/validation.md).
 pub const CORE_ENV: &[(&str, &[(&str, &str)])] = &[(
     "ppsspp",
-    &[(
-        "MESA_EXTENSION_OVERRIDE",
-        "-GL_EXT_copy_image -GL_OES_copy_image",
-    )],
+    &[
+        (
+            "MESA_EXTENSION_OVERRIDE",
+            "-GL_EXT_copy_image -GL_OES_copy_image",
+        ),
+        ("MESA_NO_ERROR", "1"),
+    ],
 )];
 
-/// [`CORE_ENV`] for the core at `path` set in this process, added to what is there. Call it
-/// while the process has one thread, before any GL context.
+/// [`CORE_ENV`] for the core at `path` set in this process, added to what is there (`MESA_EXTENSION_OVERRIDE`
+/// appends words; scalar toggles respect an explicit caller override). Call it while the process
+/// has one thread, before any GL context.
 pub fn apply_core_env(path: &Path) {
     let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
         return;
@@ -206,7 +210,10 @@ pub fn apply_core_env(path: &Path) {
         .flat_map(|(_, env)| env.iter())
     {
         let value = match std::env::var(key) {
-            Ok(old) if !old.trim().is_empty() => format!("{old} {words}"),
+            Ok(old) if !old.trim().is_empty() && *key == "MESA_EXTENSION_OVERRIDE" => {
+                format!("{old} {words}")
+            }
+            Ok(old) if !old.trim().is_empty() => continue,
             _ => (*words).to_owned(),
         };
         std::env::set_var(key, value);

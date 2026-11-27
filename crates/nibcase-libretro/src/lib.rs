@@ -5,7 +5,7 @@ mod environment;
 mod gl;
 pub mod systems;
 mod video;
-pub use gl::{copy_shared_frame, share_with_current_context, SharedFrame};
+pub use gl::{copy_shared_frame, current_texture_2d, share_with_current_context, SharedFrame};
 pub use video::Frame;
 #[allow(
     non_camel_case_types,

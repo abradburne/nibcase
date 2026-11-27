@@ -398,6 +398,55 @@ fn thread_cpu() -> Duration {
     unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut t) };
     Duration::new(t.tv_sec as u64, t.tv_nsec as u32)
 }
+
+/// Ask Linux's schedutil governor for a minimum CPU utilisation floor (`0..=1024`) on the calling
+/// thread while it runs, so GPU-bound / multi-threaded frames (PPSSPP) don't drop to low clocks
+/// while still idling between frames. Pass `0` when paused or leaving play.
+#[cfg(target_os = "linux")]
+fn set_uclamp_min(min: u32) {
+    #[repr(C)]
+    struct SchedAttr {
+        size: u32,
+        sched_policy: u32,
+        sched_flags: u64,
+        sched_nice: i32,
+        sched_priority: u32,
+        sched_runtime: u64,
+        sched_deadline: u64,
+        sched_period: u64,
+        sched_util_min: u32,
+        sched_util_max: u32,
+    }
+    const SCHED_FLAG_KEEP_POLICY: u64 = 0x08;
+    const SCHED_FLAG_KEEP_PARAMS: u64 = 0x10;
+    const SCHED_FLAG_UTIL_CLAMP_MIN: u64 = 0x20;
+    let mut attr = SchedAttr {
+        size: std::mem::size_of::<SchedAttr>() as u32,
+        sched_policy: 0,
+        sched_flags: SCHED_FLAG_KEEP_POLICY | SCHED_FLAG_KEEP_PARAMS | SCHED_FLAG_UTIL_CLAMP_MIN,
+        sched_nice: 0,
+        sched_priority: 0,
+        sched_runtime: 0,
+        sched_deadline: 0,
+        sched_period: 0,
+        sched_util_min: min.min(1024),
+        sched_util_max: 0,
+    };
+    // SAFETY: valid Linux sched_setattr(0, &attr, 0) for the calling thread.
+    unsafe {
+        libc::syscall(libc::SYS_sched_setattr, 0i32, &mut attr, 0u32);
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn set_uclamp_min(_min: u32) {}
+
+struct UclampReset;
+impl Drop for UclampReset {
+    fn drop(&mut self) {
+        set_uclamp_min(0);
+    }
+}
 /// Whether `NIBCASE_DEBUG` (words separated by commas) has `word`: `cheevos` logs every
 /// request to RetroAchievements, rcheevos' own messages and how it maps the console's memory.
 fn debug(word: &str) -> bool {
@@ -832,6 +881,7 @@ fn player(
     let mut woke = Instant::now();
     let mut gpu = core.hardware_rendered() && s.gpu();
     let mut gpu_failures = 0u32;
+    let _uclamp_reset = UclampReset;
     core.set_direct(gpu);
     let mut pad = prefs.text("pad");
     // The DS+'s buttons laid out as the system's own pad (layout.rs), from the names the core
@@ -1026,6 +1076,9 @@ fn player(
             running_audio = false;
             resampler = audio::Resampler::new(av.timing.sample_rate * f64::from(factor));
             s.set_sync(smooth || paused);
+            // Keep the CPU cluster clocked up during active GPU-core play (schedutil otherwise
+            // drops clocks when load splits across threads), and release it when paused.
+            set_uclamp_min(if !paused && gpu { 768 } else { 0 });
             // A Game & Watch unit uses the bottom panel in play: its body, or touch buttons.
             s.bottom_power(!paused && !watch && prefs.text("bottom") == "off");
             input.clear();

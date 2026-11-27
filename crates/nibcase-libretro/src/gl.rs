@@ -844,23 +844,35 @@ struct CopyFns {
 
 static COPY_FNS: std::sync::OnceLock<Option<CopyFns>> = std::sync::OnceLock::new();
 
-/// The renderer's framebuffer for reading a shared frame: one, made on its context.
+/// The renderer's framebuffers for copying a shared frame: one reading the core's texture, one
+/// drawing into the renderer's texture; cached across frames so attachments and completeness are
+/// only set up when a texture changes (avoids per-frame FBO validation and glthread syncs).
 static COPY_FBO: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static COPY_DRAW_FBO: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static COPY_READ_TEX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static COPY_DRAW_TEX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 const GL_READ_FRAMEBUFFER: u32 = 0x8CA8;
 const GL_DRAW_FRAMEBUFFER: u32 = 0x8CA9;
-const GL_READ_FRAMEBUFFER_BINDING: u32 = 0x8CAA;
-const GL_DRAW_FRAMEBUFFER_BINDING: u32 = 0x8CA6;
 const GL_COLOR_BUFFER_BIT: u32 = 0x4000;
 
 const GL_COLOR_ATTACHMENT0_READ: u32 = GL_COLOR_ATTACHMENT0;
 const GL_TIMEOUT_IGNORED: u64 = u64::MAX;
 
-/// `frame`, `width` x `height` at its corner, copied into the texture bound to `GL_TEXTURE_2D` in
-/// the current context (the player's renderer's, in the core's share group), after waiting on
-/// the GPU for its fence: a copy on the GPU, rows as they are (the frame's bottom first).
-pub fn copy_shared_frame(frame: &SharedFrame, width: u32, height: u32) -> Result<(), String> {
-    let fns = COPY_FNS
+/// The `GL_TEXTURE_2D` name bound in the current context (queried once when the destination
+/// texture is created, so steady-state frames issue no synchronous `glGetIntegerv`).
+pub fn current_texture_2d() -> Result<u32, String> {
+    let fns = copy_fns()?;
+    let mut target = 0i32;
+    // SAFETY: GL query on the current context.
+    unsafe { (fns.gl.glGetIntegerv)(GL_TEXTURE_BINDING_2D, &mut target) };
+    if target <= 0 {
+        return Err("no GL texture bound".into());
+    }
+    Ok(target as u32)
+}
+
+fn copy_fns() -> Result<&'static CopyFns, String> {
+    COPY_FNS
         .get_or_init(|| {
             let (lib, egl) = load_egl().ok()?;
             // SAFETY: GL functions by name from EGL, valid in any context.
@@ -873,23 +885,31 @@ pub fn copy_shared_frame(frame: &SharedFrame, width: u32, height: u32) -> Result
             }
         })
         .as_ref()
-        .ok_or("no GL functions for copying the frame")?;
+        .ok_or_else(|| "no GL functions for copying the frame".into())
+}
+
+/// `frame`, `width` x `height` at its corner, copied into `target_tex` in the current context
+/// (the player's renderer's, in the core's share group), after waiting on the GPU for its fence:
+/// a copy on the GPU, rows as they are (the frame's bottom first).
+///
+/// Restores both framebuffer bindings to 0 (the window backbuffer, which the player's renderer
+/// draws into); issues no synchronous `glGet*`/`glCheckFramebufferStatus` once the textures are
+/// attached, keeping `mesa_glthread` asynchronous.
+pub fn copy_shared_frame(
+    frame: &SharedFrame,
+    target_tex: u32,
+    width: u32,
+    height: u32,
+) -> Result<(), String> {
+    let fns = copy_fns()?;
     let (gl, sync) = (&fns.gl, &fns.sync);
     // Within the buffer: a frame the core says is larger is cut to it.
     let (width, height) = (width.min(frame.size.0), height.min(frame.size.1));
     // SAFETY: GL calls on the current context; the texture and fence are of its share group.
     unsafe {
-        // Errors left by the renderer's own calls (SDL doesn't read them) aren't the copy's.
-        for _ in 0..16 {
-            if (gl.glGetError)() == 0 {
-                break;
-            }
-        }
         if !frame.fence.is_null() {
             (sync.glWaitSync)(frame.fence, 0, GL_TIMEOUT_IGNORED);
         }
-        // Two framebuffers of the renderer's: one reading the core's texture, one drawing
-        // into the renderer's texture bound now. A blit stays on the GPU.
         let mut fbos = [
             COPY_FBO.load(Ordering::Relaxed),
             COPY_DRAW_FBO.load(Ordering::Relaxed),
@@ -899,60 +919,71 @@ pub fn copy_shared_frame(frame: &SharedFrame, width: u32, height: u32) -> Result
             COPY_FBO.store(fbos[0], Ordering::Relaxed);
             COPY_DRAW_FBO.store(fbos[1], Ordering::Relaxed);
         }
-        let (mut read, mut draw, mut target) = (0, 0, 0);
-        (gl.glGetIntegerv)(GL_READ_FRAMEBUFFER_BINDING, &mut read);
-        (gl.glGetIntegerv)(GL_DRAW_FRAMEBUFFER_BINDING, &mut draw);
-        (gl.glGetIntegerv)(GL_TEXTURE_BINDING_2D, &mut target);
+        let target = if target_tex != 0 {
+            target_tex
+        } else {
+            let mut bound = 0i32;
+            (gl.glGetIntegerv)(GL_TEXTURE_BINDING_2D, &mut bound);
+            bound as u32
+        };
+        let read_changed = COPY_READ_TEX.load(Ordering::Relaxed) != frame.texture;
+        let draw_changed = COPY_DRAW_TEX.load(Ordering::Relaxed) != target;
         (gl.glBindFramebuffer)(GL_READ_FRAMEBUFFER, fbos[0]);
-        (gl.glFramebufferTexture2D)(
-            GL_READ_FRAMEBUFFER,
-            GL_COLOR_ATTACHMENT0_READ,
-            GL_TEXTURE_2D,
-            frame.texture,
-            0,
-        );
-        (gl.glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, fbos[1]);
-        (gl.glFramebufferTexture2D)(
-            GL_DRAW_FRAMEBUFFER,
-            GL_COLOR_ATTACHMENT0_READ,
-            GL_TEXTURE_2D,
-            target as u32,
-            0,
-        );
-        let status = (
-            (gl.glCheckFramebufferStatus)(GL_READ_FRAMEBUFFER),
-            (gl.glCheckFramebufferStatus)(GL_DRAW_FRAMEBUFFER),
-        );
-        if status == (GL_FRAMEBUFFER_COMPLETE, GL_FRAMEBUFFER_COMPLETE) {
-            let (w, h) = (width as i32, height as i32);
-            (sync.glBlitFramebuffer)(
+        if read_changed {
+            (gl.glFramebufferTexture2D)(
+                GL_READ_FRAMEBUFFER,
+                GL_COLOR_ATTACHMENT0_READ,
+                GL_TEXTURE_2D,
+                frame.texture,
                 0,
-                0,
-                w,
-                h,
-                0,
-                0,
-                w,
-                h,
-                GL_COLOR_BUFFER_BIT,
-                GL_NEAREST as u32,
             );
         }
-        (gl.glBindFramebuffer)(GL_READ_FRAMEBUFFER, read as u32);
-        (gl.glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, draw as u32);
-        if status != (GL_FRAMEBUFFER_COMPLETE, GL_FRAMEBUFFER_COMPLETE) {
-            return Err(format!(
-                "the shared frame can't be blitted ({:#x}, {:#x})",
-                status.0, status.1
-            ));
+        (gl.glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, fbos[1]);
+        if draw_changed {
+            (gl.glFramebufferTexture2D)(
+                GL_DRAW_FRAMEBUFFER,
+                GL_COLOR_ATTACHMENT0_READ,
+                GL_TEXTURE_2D,
+                target,
+                0,
+            );
         }
-        let error = (gl.glGetError)();
-        if error != 0 {
-            return Err(format!(
-                "copying the shared frame ({width} x {height} of {} x {}): GL error {error:#x}",
-                frame.size.0, frame.size.1
-            ));
+        if read_changed || draw_changed {
+            for _ in 0..16 {
+                if (gl.glGetError)() == 0 {
+                    break;
+                }
+            }
+            let status = (
+                (gl.glCheckFramebufferStatus)(GL_READ_FRAMEBUFFER),
+                (gl.glCheckFramebufferStatus)(GL_DRAW_FRAMEBUFFER),
+            );
+            if status != (GL_FRAMEBUFFER_COMPLETE, GL_FRAMEBUFFER_COMPLETE) {
+                (gl.glBindFramebuffer)(GL_READ_FRAMEBUFFER, 0);
+                (gl.glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, 0);
+                return Err(format!(
+                    "the shared frame can't be blitted ({:#x}, {:#x})",
+                    status.0, status.1
+                ));
+            }
+            COPY_READ_TEX.store(frame.texture, Ordering::Relaxed);
+            COPY_DRAW_TEX.store(target, Ordering::Relaxed);
         }
+        let (w, h) = (width as i32, height as i32);
+        (sync.glBlitFramebuffer)(
+            0,
+            0,
+            w,
+            h,
+            0,
+            0,
+            w,
+            h,
+            GL_COLOR_BUFFER_BIT,
+            GL_NEAREST as u32,
+        );
+        (gl.glBindFramebuffer)(GL_READ_FRAMEBUFFER, 0);
+        (gl.glBindFramebuffer)(GL_DRAW_FRAMEBUFFER, 0);
     }
     Ok(())
 }
