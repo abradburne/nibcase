@@ -3,7 +3,7 @@
 # the same release, for OpenGL ES 3 (Panfrost on the RG DS+'s Mali-G52), with the ARM64 JIT.
 pkgname=libretro-ppsspp-nibos
 pkgver=1.20.4
-pkgrel=3
+pkgrel=4
 pkgdesc='PPSSPP (PSP) libretro core for nibOS, OpenGL ES with the ARM64 JIT'
 arch=(aarch64)
 url='https://github.com/hrydgard/ppsspp'
@@ -14,10 +14,12 @@ provides=(libretro-ppsspp)
 conflicts=(libretro-ppsspp)
 source=("ppsspp::git+https://github.com/hrydgard/ppsspp.git#tag=v${pkgver}"
         0001-gl-draw-range-elements.patch
-        0002-libretro-disable-memblockinfo.patch)
+        0002-libretro-disable-memblockinfo.patch
+        0003-libretro-mutex-audio-buffer.patch)
 sha256sums=('SKIP'
             '595fbbeccf546530a989f8218180663903ae17e20476160b7df29e48c3765417'
-            '3be508d21fe692d31d668b9ff1b5605749a92cdc3958965d515b4c5dad1e7704')
+            '3be508d21fe692d31d668b9ff1b5605749a92cdc3958965d515b4c5dad1e7704'
+            '53d5c2e1dda6eaf1f7d2259234e406e5482c901dc26ee1f4db626538af65bf49')
 
 prepare() {
     cd "$srcdir/ppsspp"
@@ -29,6 +31,7 @@ prepare() {
         ext/aemu_postoffice ext/OpenXR-SDK ffmpeg libretro/libretro-common
     patch -Np1 -i "$srcdir/0001-gl-draw-range-elements.patch"
     patch -Np1 -i "$srcdir/0002-libretro-disable-memblockinfo.patch"
+    patch -Np1 -i "$srcdir/0003-libretro-mutex-audio-buffer.patch"
 }
 
 build() {

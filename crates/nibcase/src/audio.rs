@@ -96,7 +96,17 @@ impl Resampler {
 }
 /// Source samples per output sample. Smooth timing follows the display; PAL retains 50 Hz.
 pub fn step(input_rate: f64, core_fps: f64, play_fps: f64, queued_frames: f64, target: f64) -> f64 {
-    let correction = ((queued_frames - target) * 0.000002).clamp(-0.005, 0.005);
+    let err = queued_frames - target;
+    // Near target, stay within ±0.5% so pitch stays true at full speed. If the queue drops below
+    // half the target (e.g. a heavy scene dipping slightly below 100% under frameskip), gently
+    // stretch down to -8% rather than letting the audio callback underrun and crackle.
+    let half = target * 0.5;
+    let correction = if err < -half && half > 0.0 {
+        let deficit = (-err - half) / half;
+        (-0.005 - deficit * 0.075).clamp(-0.08, -0.005)
+    } else {
+        (err * 0.000002).clamp(-0.005, 0.005)
+    };
     input_rate / 48000.0 * play_fps / core_fps * (1.0 + correction)
 }
 
@@ -138,6 +148,10 @@ mod tests {
             step(32040.5, 60.0988, 59.94, 2000.0, 1024.0)
                 > step(32040.5, 60.0988, 59.94, 1000.0, 1024.0)
         );
+        // Low-buffer underrun protection stretches smoothly beyond -0.5% only below target/2.
+        let nominal = step(44100.0, 59.94, 59.94, 2048.0, 2048.0);
+        let low = step(44100.0, 59.94, 59.94, 256.0, 2048.0);
+        assert!(low < nominal * 0.96 && low >= nominal * 0.919);
         r.clear();
         assert!(r.process(&[], 1.0).is_empty());
     }

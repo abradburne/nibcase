@@ -16,7 +16,9 @@ createdvd`), and PSN downloads as `EBOOT.PBP`, on their own or in a folder each.
 - **Controls:** face buttons by position (B is Cross, A Circle, Y Square, X Triangle), L and R, the
   D-pad, and the stick as the PSP's analog stick (Stick as D-pad is off for the PSP).
 - **Build:** built for the RG DS+'s Cortex-A55 at `-O3` with LTO (and optional device-trained PGO
-  via `PGO_DIR`), with two patches: `0001-gl-draw-range-elements.patch` forwards PPSSPP's decoded
-  vertex bounds to `glDrawRangeElements` so Panfrost skips per-draw index-buffer scans, and
+  via `PGO_DIR`), with three patches: `0001-gl-draw-range-elements.patch` forwards PPSSPP's decoded
+  vertex bounds to `glDrawRangeElements` so Panfrost skips per-draw index-buffer scans,
   `0002-libretro-disable-memblockinfo.patch` disables the unused debugger `MemBlockInfo` tracker
-  and background flush thread in libretro builds while preserving save-state compatibility.
+  and background flush thread in libretro builds while preserving save-state compatibility, and
+  `0003-libretro-mutex-audio-buffer.patch` synchronizes `output_audio_buffer` between `EmuThread`
+  and the main thread to prevent dropped samples and crackling under frameskip.

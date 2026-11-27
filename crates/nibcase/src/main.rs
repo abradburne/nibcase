@@ -852,6 +852,7 @@ fn player(
     let mut frames = 0u64;
     let mut mode = None;
     let mut running_audio = false;
+    let mut audio_target = 1024.0f64;
     // Produce a real preview before opening a diagnostic pause menu.
     if paused {
         core.run(0, [0; 2], false, 50)?;
@@ -1025,6 +1026,7 @@ fn player(
                 queue.clear();
                 resampler.clear();
                 running_audio = false;
+                audio_target = 1024.0;
                 next = Instant::now();
             }
             match command(
@@ -1074,6 +1076,7 @@ fn player(
             queue.pause();
             queue.clear();
             running_audio = false;
+            audio_target = 1024.0;
             resampler = audio::Resampler::new(av.timing.sample_rate * f64::from(factor));
             s.set_sync(smooth || paused);
             // Keep the CPU cluster clocked up during active GPU-core play (schedutil otherwise
@@ -1170,7 +1173,20 @@ fn player(
             }
         }
         let queued = f64::from(queue.size() / 8);
-        if queued > 8192.0 {
+        // Size the target audio cushion to the core's actual batch size: 1024 frames (~21 ms) for
+        // 60 Hz cores, growing up to 3072 frames (~64 ms) when frameskip emits multi-frame bursts.
+        let batch_out = (samples.len() / 2) as f64 * (48000.0 / av.timing.sample_rate.max(1.0));
+        let want_target = if batch_out > 1000.0 {
+            (batch_out * 1.6).clamp(1024.0, 3072.0)
+        } else {
+            1024.0
+        };
+        if want_target > audio_target {
+            audio_target = want_target;
+        } else {
+            audio_target = (audio_target - 8.0).max(want_target);
+        }
+        if queued > (audio_target * 4.0).max(8192.0) {
             queue.clear();
         }
         let step = audio::step(
@@ -1178,10 +1194,10 @@ fn player(
             av.timing.fps,
             rate,
             queued,
-            1024.0,
+            audio_target,
         );
         queue.queue_audio(resampler.process(&samples, step))?;
-        if !running_audio && queue.size() >= 8192 {
+        if !running_audio && f64::from(queue.size() / 8) >= audio_target {
             queue.resume();
             running_audio = true;
         }

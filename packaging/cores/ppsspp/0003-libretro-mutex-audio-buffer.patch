@@ -1,0 +1,97 @@
+From: nibOS <nibos@local>
+Subject: [PATCH 3/3] libretro: synchronize output_audio_buffer between EmuThread and main thread
+
+System_AudioPushSamples runs on EmuThread while upload_output_audio_buffer
+drains output_audio_buffer and resets size=0 on the main thread with no
+synchronization. Under frameskip, EmuThread pushes multiple audio blocks
+per retro_run(), so concurrent size=0 resets and reallocs silently drop
+samples mid-waveform and cause audible crackling. Guard output_audio_buffer
+with a mutex, copy into a scratch buffer before invoking audio_batch_cb, and
+convert directly into the output buffer without the fixed 1024-sample stack
+staging bug.
+---
+ libretro/libretro.cpp | 40 ++++++++++++++++++++++------------------
+ 1 file changed, 22 insertions(+), 18 deletions(-)
+
+diff --git a/libretro/libretro.cpp b/libretro/libretro.cpp
+index 3b2f10317e..5a87ba8fa3 100644
+--- a/libretro/libretro.cpp
++++ b/libretro/libretro.cpp
+@@ -67,7 +67,8 @@
+ 
+ #define SAMPLERATE 44100
+ 
+-/* AUDIO output buffer */
++/* AUDIO output buffer (written on EmuThread, drained on main thread) */
++static std::mutex output_audio_mutex;
+ static struct {
+    int16_t *data;
+    int32_t size;
+@@ -136,6 +137,7 @@ namespace Libretro
+ 
+    static void init_output_audio_buffer(int32_t capacity)
+    {
++      std::lock_guard<std::mutex> lock(output_audio_mutex);
+       output_audio_buffer.data = NULL;
+       output_audio_buffer.size = 0;
+       output_audio_buffer.capacity = 0;
+@@ -144,6 +146,7 @@ namespace Libretro
+ 
+    static void free_output_audio_buffer()
+    {
++      std::lock_guard<std::mutex> lock(output_audio_mutex);
+       free(output_audio_buffer.data);
+       output_audio_buffer.data = NULL;
+       output_audio_buffer.size = 0;
+@@ -152,8 +155,15 @@ namespace Libretro
+ 
+    static void upload_output_audio_buffer()
+    {
+-      audio_batch_cb(output_audio_buffer.data, output_audio_buffer.size / 2);
+-      output_audio_buffer.size = 0;
++      static std::vector<int16_t> scratch;
++      {
++         std::lock_guard<std::mutex> lock(output_audio_mutex);
++         if (output_audio_buffer.size <= 0)
++            return;
++         scratch.assign(output_audio_buffer.data, output_audio_buffer.data + output_audio_buffer.size);
++         output_audio_buffer.size = 0;
++      }
++      audio_batch_cb(scratch.data(), scratch.size() / 2);
+    }
+ 
+ 
+@@ -2048,24 +2058,18 @@ inline int16_t Clamp16(int32_t sample) {
+ 
+ void System_AudioPushSamples(const int32_t *audio, int numSamples, float volume) {
+    // We ignore volume here, because it's handled by libretro presumably.
++   if (numSamples <= 0)
++      return;
+ 
+-   // Convert to 16-bit audio for further processing.
+-   int16_t buffer[1024 * 2];
+-   int origSamples = numSamples * 2;
+-
+-   while (numSamples > 0) {
+-      int blockSize = std::min(1024, numSamples);
+-      for (int i = 0; i < blockSize; i++) {
+-         buffer[i * 2] = Clamp16(audio[i * 2]);
+-         buffer[i * 2 + 1] = Clamp16(audio[i * 2 + 1]);
+-      }
+-
+-      numSamples -= blockSize;
+-   }
+-
++   const int origSamples = numSamples * 2;
++   std::lock_guard<std::mutex> lock(output_audio_mutex);
+    if (output_audio_buffer.capacity - output_audio_buffer.size < origSamples)
+       ensure_output_audio_buffer_capacity((output_audio_buffer.capacity + origSamples) * 1.5);
+-   memcpy(output_audio_buffer.data + output_audio_buffer.size, buffer, origSamples * sizeof(*output_audio_buffer.data));
++
++   int16_t *dst = output_audio_buffer.data + output_audio_buffer.size;
++   for (int i = 0; i < origSamples; i++) {
++      dst[i] = Clamp16(audio[i]);
++   }
+    output_audio_buffer.size += origSamples;
+ }
+ 
