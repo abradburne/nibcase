@@ -723,6 +723,7 @@ impl Screens {
         model: &crate::menu::Menu,
         status: &Status,
         frame: &Frame,
+        (aspect, fit, tv): (f32, bool, bool),
         title: &str,
     ) -> Result<(), String> {
         self.clear();
@@ -749,7 +750,7 @@ impl Screens {
             )
         } else {
             let mut draws = Vec::new();
-            let (x, y, w, h) = destination(frame, 4.0 / 3.0, false, false);
+            let (x, y, w, h) = destination(frame, aspect, fit, tv);
             if frame.width > 0 {
                 draws.push(Draw::Picture {
                     index: 0,
@@ -793,6 +794,80 @@ impl Screens {
             native(self.bottom.rect),
         )?;
         self.present()
+    }
+    /// Shown on the top screen while the player exits and saves battery RAM and the resume state,
+    /// so heavy cores (like PPSSPP writing a ~40 MB state) give immediate feedback. Borderless
+    /// over a deep dark scrim matching DSlot's launch screen; leaves the bottom panel untouched so
+    /// an off bottom screen stays dark.
+    pub fn saving(
+        &mut self,
+        title: &str,
+        frame: &Frame,
+        (aspect, fit, tv): (f32, bool, bool),
+        resume: bool,
+    ) -> Result<(), String> {
+        // Deep 82% scrim over the last gameplay frame (preserving its live aspect ratio) so the
+        // borderless white title and gold status line stay crisp over bright scenes.
+        let dimmed = if frame.width > 0 {
+            let mut rgba = frame.rgba.clone();
+            for px in rgba.chunks_exact_mut(4) {
+                px[0] = (f32::from(px[0]) * 0.18).round() as u8;
+                px[1] = (f32::from(px[1]) * 0.18).round() as u8;
+                px[2] = (f32::from(px[2]) * 0.18).round() as u8;
+                px[3] = 255;
+            }
+            Frame {
+                width: frame.width,
+                height: frame.height,
+                rgba,
+            }
+        } else {
+            Frame::default()
+        };
+        let mut draws = Vec::new();
+        if dimmed.width > 0 {
+            let (x, y, w, h) = destination(&dimmed, aspect, fit, tv);
+            draws.push(Draw::Picture {
+                index: 0,
+                x,
+                y,
+                w,
+                h,
+                faded: false,
+            });
+        }
+        let subtitle = if resume {
+            "Saving your place\u{2026}"
+        } else {
+            "Saving\u{2026}"
+        };
+        let mut text = nibkit::menu::top::paused_measured(
+            &nibkit::names::display_name(title),
+            subtitle,
+            |s, size, bold| self.fonts.width(s, size, bold),
+        );
+        for d in &mut text {
+            if let Draw::Text { colour, bold, .. } = d {
+                if *colour == nibkit::menu::colour::DIM {
+                    *colour = nibkit::menu::colour::GOLD;
+                    *bold = true;
+                }
+            }
+        }
+        draws.extend(text);
+        let top = self.raster(&draws, &dimmed);
+        upload(&self.creators[self.top.canvas], &mut self.paused, &top)?;
+        let c = &mut self.canvases[self.top.canvas];
+        c.set_clip_rect(None);
+        c.set_draw_color(Color::BLACK);
+        c.clear();
+        c.copy(
+            &self.paused.as_ref().unwrap().texture,
+            None,
+            native(self.top.rect),
+        )?;
+        swap(c, &mut self.presenting);
+        Ok(())
     }
     pub fn screenshot(&self, path: &Path) -> Result<(), String> {
         let mut pixels = Vec::new();

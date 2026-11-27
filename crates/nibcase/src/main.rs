@@ -317,9 +317,25 @@ fn run() -> Result<(), String> {
     if let Err(e) = &result {
         eprintln!("nibcase: {e}");
     }
+    let save_resume = core.has_states() && !saves.resume_waiting();
+    // Show immediate feedback on the top screen while battery RAM and the resume state flush to
+    // the card (skipped during automated --frames / --screenshot runs).
+    if args.frames.is_none() && args.shot.is_none() {
+        if let Some(s) = screens.as_mut() {
+            core.refresh_frame();
+            let view = (
+                core.av().geometry.aspect_ratio,
+                prefs.text("scale") == "fit",
+                prefs.text("aspect") == "tv",
+            );
+            if let Err(e) = s.saving(&prefs.name, core.frame(), view, save_resume) {
+                eprintln!("nibcase: saving overlay: {e}");
+            }
+        }
+    }
     let ram = saves.battery(&mut core, true);
     // Not over a resume state still waiting to be loaded: the game would lose its place.
-    let state = if !core.has_states() || saves.resume_waiting() {
+    let state = if !save_resume {
         Ok(())
     } else {
         let progress = cheevos.as_mut().and_then(Session::progress);
@@ -1125,7 +1141,12 @@ fn player(
                     s.capture_next(path.clone());
                 }
                 core.refresh_frame();
-                s.pause(&model, &menu::status(), core.frame(), &prefs.name)?;
+                let view = (
+                    core.av().geometry.aspect_ratio,
+                    prefs.text("scale") == "fit",
+                    prefs.text("aspect") == "tv",
+                );
+                s.pause(&model, &menu::status(), core.frame(), view, &prefs.name)?;
                 menu_at = Instant::now();
                 dirty = false;
                 if shoot {
