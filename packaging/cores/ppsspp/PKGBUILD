@@ -3,7 +3,7 @@
 # the same release, for OpenGL ES 3 (Panfrost on the RG DS+'s Mali-G52), with the ARM64 JIT.
 pkgname=libretro-ppsspp-nibos
 pkgver=1.20.4
-pkgrel=1
+pkgrel=3
 pkgdesc='PPSSPP (PSP) libretro core for nibOS, OpenGL ES with the ARM64 JIT'
 arch=(aarch64)
 url='https://github.com/hrydgard/ppsspp'
@@ -12,8 +12,12 @@ depends=(gcc-libs glibc libglvnd libpng snappy zlib zstd)
 makedepends=(cmake git ninja python)
 provides=(libretro-ppsspp)
 conflicts=(libretro-ppsspp)
-source=("ppsspp::git+https://github.com/hrydgard/ppsspp.git#tag=v${pkgver}")
-sha256sums=('SKIP')
+source=("ppsspp::git+https://github.com/hrydgard/ppsspp.git#tag=v${pkgver}"
+        0001-gl-draw-range-elements.patch
+        0002-libretro-disable-memblockinfo.patch)
+sha256sums=('SKIP'
+            '595fbbeccf546530a989f8218180663903ae17e20476160b7df29e48c3765417'
+            '3be508d21fe692d31d668b9ff1b5605749a92cdc3958965d515b4c5dad1e7704')
 
 prepare() {
     cd "$srcdir/ppsspp"
@@ -23,13 +27,25 @@ prepare() {
         ext/SPIRV-Cross ext/armips ext/cpu_features ext/freetype ext/glslang ext/libchdr \
         ext/lua ext/naett ext/nanosvg ext/rapidjson ext/rcheevos ext/zstd ext/miniupnp \
         ext/aemu_postoffice ext/OpenXR-SDK ffmpeg libretro/libretro-common
+    patch -Np1 -i "$srcdir/0001-gl-draw-range-elements.patch"
+    patch -Np1 -i "$srcdir/0002-libretro-disable-memblockinfo.patch"
 }
 
 build() {
+    # Override makepkg's generic armv8-a + hardening flags (-D_GLIBCXX_ASSERTIONS,
+    # -D_FORTIFY_SOURCE=3, -fstack-protector-strong, -fno-omit-frame-pointer) and enable LTO
+    # for the Cortex-A55 hot loops (GE decoder, vertex/texture cache, ARM64 JIT).
+    # Pass PGO_DIR=/path/to/gcda to apply a profile collected on the target device.
+    local opt="-mcpu=cortex-a55 -O3 -fomit-frame-pointer -fno-plt -pipe"
+    if [ -n "${PGO_DIR:-}" ] && [ -d "$PGO_DIR" ]; then
+        opt="$opt -fprofile-use=$PGO_DIR -fprofile-correction -Wno-missing-profile -Wno-error=coverage-mismatch"
+    fi
     cmake -S "$srcdir/ppsspp" -B "$srcdir/build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_C_FLAGS="$CFLAGS -mcpu=cortex-a55" \
-        -DCMAKE_CXX_FLAGS="$CXXFLAGS -mcpu=cortex-a55" \
+        -DCMAKE_C_FLAGS="$opt" \
+        -DCMAKE_CXX_FLAGS="$opt" \
+        -DCMAKE_SHARED_LINKER_FLAGS="$LDFLAGS" \
+        -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON \
         -DLIBRETRO=ON \
         -DUSING_GLES2=ON \
         -DUSING_X11_VULKAN=OFF \

@@ -15,3 +15,8 @@ createdvd`), and PSN downloads as `EBOOT.PBP`, on their own or in a folder each.
   reads each frame back. 480 x 272 is shown at twice its size, 960 x 544, with square pixels.
 - **Controls:** face buttons by position (B is Cross, A Circle, Y Square, X Triangle), L and R, the
   D-pad, and the stick as the PSP's analog stick (Stick as D-pad is off for the PSP).
+- **Build:** built for the RG DS+'s Cortex-A55 at `-O3` with LTO (and optional device-trained PGO
+  via `PGO_DIR`), with two patches: `0001-gl-draw-range-elements.patch` forwards PPSSPP's decoded
+  vertex bounds to `glDrawRangeElements` so Panfrost skips per-draw index-buffer scans, and
+  `0002-libretro-disable-memblockinfo.patch` disables the unused debugger `MemBlockInfo` tracker
+  and background flush thread in libretro builds while preserving save-state compatibility.

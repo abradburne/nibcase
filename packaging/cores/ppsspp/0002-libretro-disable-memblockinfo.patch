@@ -1,0 +1,106 @@
+From: nibOS <nibos@local>
+Subject: [PATCH 2/2] libretro: disable debugger MemBlockInfo tracking and flush thread
+
+Libretro builds have no debugger UI or WebSocket memory inspector, yet every
+memory copy/write >= 256 bytes still locks pendingWriteMutex, pushes records,
+and wakes the FlushMemInfo background thread (~0.8% CPU in God of War).
+Short-circuit NotifyMemInfo* and skip starting the flush thread in __LIBRETRO__
+builds while preserving MemBlockInfoDoState for full save-state compatibility.
+---
+ Core/Debugger/MemBlockInfo.cpp | 10 ++++++++++
+ Core/Debugger/MemBlockInfo.h   | 11 +++++++++++
+ 2 files changed, 21 insertions(+)
+
+diff --git a/Core/Debugger/MemBlockInfo.cpp b/Core/Debugger/MemBlockInfo.cpp
+index ba99beeb70..15a1996814 100644
+--- a/Core/Debugger/MemBlockInfo.cpp
++++ b/Core/Debugger/MemBlockInfo.cpp
+@@ -481,6 +481,7 @@ static inline bool MergeRecentMemInfo(const PendingNotifyMem &info, size_t copyL
+ 	return false;
+ }
+ 
++#ifndef __LIBRETRO__
+ void NotifyMemInfoPC(MemBlockFlags flags, uint32_t start, uint32_t size, uint32_t pc, const char *tagStr, size_t strLength) {
+ 	if (size == 0) {
+ 		return;
+@@ -581,6 +582,7 @@ void NotifyMemInfoCopy(uint32_t destPtr, uint32_t srcPtr, uint32_t size, const c
+ 		flushCond.notify_one();
+ 	}
+ }
++#endif
+ 
+ std::vector<MemBlockInfo> FindMemInfo(uint32_t start, uint32_t size) {
+ 	start = NormalizeAddress(start);
+@@ -692,6 +694,9 @@ static void FlushMemInfoThread() {
+ }
+ 
+ void MemBlockInfoInit() {
++#ifdef __LIBRETRO__
++	return;
++#else
+ 	std::lock_guard<std::mutex> guard(pendingReadMutex);
+ 	std::lock_guard<std::mutex> guardW(pendingWriteMutex);
+ 	pendingNotifies.reserve(MAX_PENDING_NOTIFIES);
+@@ -703,6 +708,7 @@ void MemBlockInfoInit() {
+ 	flushThreadRunning = true;
+ 	flushThreadPending = false;
+ 	flushThread = std::thread(&FlushMemInfoThread);
++#endif
+ }
+ 
+ void MemBlockInfoShutdown() {
+@@ -716,6 +722,7 @@ void MemBlockInfoShutdown() {
+ 		pendingNotifies.clear();
+ 	}
+ 
++#ifndef __LIBRETRO__
+ 	if (flushThreadRunning.load()) {
+ 		std::lock_guard<std::mutex> guard(flushLock);
+ 		flushThreadRunning = false;
+@@ -723,6 +730,7 @@ void MemBlockInfoShutdown() {
+ 	}
+ 	flushCond.notify_one();
+ 	flushThread.join();
++#endif
+ }
+ 
+ void MemBlockInfoDoState(PointerWrap &p) {
+@@ -730,7 +738,9 @@ void MemBlockInfoDoState(PointerWrap &p) {
+ 	if (!s)
+ 		return;
+ 
++#ifndef __LIBRETRO__
+ 	FlushPendingMemInfo();
++#endif
+ 	allocMap.DoState(p);
+ 	suballocMap.DoState(p);
+ 	writeMap.DoState(p);
+diff --git a/Core/Debugger/MemBlockInfo.h b/Core/Debugger/MemBlockInfo.h
+index 872d98cadc..7e7dd1915d 100644
+--- a/Core/Debugger/MemBlockInfo.h
++++ b/Core/Debugger/MemBlockInfo.h
+@@ -52,6 +52,16 @@ struct MemBlockInfo {
+ 	bool allocated;
+ };
+ 
++#ifdef __LIBRETRO__
++inline void NotifyMemInfo(MemBlockFlags, uint32_t, uint32_t, const char *, size_t) {}
++inline void NotifyMemInfoPC(MemBlockFlags, uint32_t, uint32_t, uint32_t, const char *, size_t) {}
++inline void NotifyMemInfoCopy(uint32_t, uint32_t, uint32_t, const char *) {}
++
++template<size_t count>
++inline void NotifyMemInfo(MemBlockFlags, uint32_t, uint32_t, const char(&)[count]) {}
++
++inline void NotifyMemInfo(MemBlockFlags, uint32_t, uint32_t, const char *) {}
++#else
+ void NotifyMemInfo(MemBlockFlags flags, uint32_t start, uint32_t size, const char *tag, size_t tagLength);
+ void NotifyMemInfoPC(MemBlockFlags flags, uint32_t start, uint32_t size, uint32_t pc, const char *tag, size_t tagLength);
+ void NotifyMemInfoCopy(uint32_t destPtr, uint32_t srcPtr, uint32_t size, const char *prefix);
+@@ -66,6 +76,7 @@ inline void NotifyMemInfo(MemBlockFlags flags, uint32_t start, uint32_t size, co
+ inline void NotifyMemInfo(MemBlockFlags flags, uint32_t start, uint32_t size, const char *str) {
+ 	NotifyMemInfo(flags, start, size, str, strlen(str));
+ }
++#endif
+ 
+ std::vector<MemBlockInfo> FindMemInfo(uint32_t start, uint32_t size);
+ std::vector<MemBlockInfo> FindMemInfoByFlag(MemBlockFlags flags, uint32_t start, uint32_t size);

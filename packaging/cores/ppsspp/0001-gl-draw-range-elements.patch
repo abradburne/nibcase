@@ -1,0 +1,101 @@
+From: nibOS <nibos@local>
+Subject: [PATCH 1/2] GLES: pass known vertex index bounds to glDrawRangeElements
+
+DrawEngineGLES::Flush already computes the decoded vertex count (maxIndex on
+the hardware-transform path, numDecodedVerts_ on the software-transform path)
+and allocates exactly that many vertices in the push buffer, so all emitted
+indices lie in [0, count - 1]. Passing those bounds through GLRenderManager
+to glDrawRangeElements on GLES 3 lets tiled drivers such as Panfrost skip
+per-draw index buffer mapping, write-combined copy, and min/max scanning.
+---
+ Common/GPU/OpenGL/GLQueueRunner.cpp |  6 +++++-
+ Common/GPU/OpenGL/GLQueueRunner.h   |  2 ++
+ Common/GPU/OpenGL/GLRenderManager.h |  4 +++-
+ GPU/GLES/DrawEngineGLES.cpp         | 10 ++++++++--
+ 4 files changed, 18 insertions(+), 4 deletions(-)
+
+diff --git a/Common/GPU/OpenGL/GLQueueRunner.cpp b/Common/GPU/OpenGL/GLQueueRunner.cpp
+index f2f9ba914f..38d1f07ddd 100644
+--- a/Common/GPU/OpenGL/GLQueueRunner.cpp
++++ b/Common/GPU/OpenGL/GLQueueRunner.cpp
+@@ -1234,7 +1234,11 @@ void GLQueueRunner::PerformRenderPass(const GLRStep &step, bool first, bool last
+ 					curElemArrayBuffer = buf;
+ 				}
+ 				if (c.draw.instances == 1) {
+-					glDrawElements(c.draw.mode, c.draw.count, c.draw.indexType, (void *)(intptr_t)c.draw.indexOffset);
++					if (gl_extensions.GLES3 && c.draw.minIndex <= c.draw.maxIndex) {
++						glDrawRangeElements(c.draw.mode, c.draw.minIndex, c.draw.maxIndex, c.draw.count, c.draw.indexType, (void *)(intptr_t)c.draw.indexOffset);
++					} else {
++						glDrawElements(c.draw.mode, c.draw.count, c.draw.indexType, (void *)(intptr_t)c.draw.indexOffset);
++					}
+ 				} else {
+ 					glDrawElementsInstanced(c.draw.mode, c.draw.count, c.draw.indexType, (void *)(intptr_t)c.draw.indexOffset, c.draw.instances);
+ 				}
+diff --git a/Common/GPU/OpenGL/GLQueueRunner.h b/Common/GPU/OpenGL/GLQueueRunner.h
+index 6c36f247df..3e999394f0 100644
+--- a/Common/GPU/OpenGL/GLQueueRunner.h
++++ b/Common/GPU/OpenGL/GLQueueRunner.h
+@@ -116,6 +116,8 @@ struct GLRRenderData {
+ 			GLint count;
+ 			GLint indexType;
+ 			GLint instances;
++			uint32_t minIndex;
++			uint32_t maxIndex;
+ 		} draw;
+ 		struct {
+ 			const char *name;  // if null, use loc
+diff --git a/Common/GPU/OpenGL/GLRenderManager.h b/Common/GPU/OpenGL/GLRenderManager.h
+index 6c97169634..6fc80e7157 100644
+--- a/Common/GPU/OpenGL/GLRenderManager.h
++++ b/Common/GPU/OpenGL/GLRenderManager.h
+@@ -766,7 +766,7 @@ class GLRenderManager {
+ 	}
+ 
+ 	// Would really love to have a basevertex parameter, but impossible in unextended GLES, without glDrawElementsBaseVertex, unfortunately.
+-	void DrawIndexed(GLRInputLayout *inputLayout, GLRBuffer *vertexBuffer, uint32_t vertexOffset, GLRBuffer *indexBuffer, uint32_t indexOffset, GLenum mode, int count, GLenum indexType, int instances = 1) {
++	void DrawIndexed(GLRInputLayout *inputLayout, GLRBuffer *vertexBuffer, uint32_t vertexOffset, GLRBuffer *indexBuffer, uint32_t indexOffset, GLenum mode, int count, GLenum indexType, int instances = 1, uint32_t minIndex = 1, uint32_t maxIndex = 0) {
+ 		_dbg_assert_(vertexBuffer && indexBuffer && curRenderStep_ && curRenderStep_->stepType == GLRStepType::RENDER);
+ 		GLRRenderData &data = curRenderStep_->commands.push_uninitialized();
+ 		data.cmd = GLRRenderCommand::DRAW;
+@@ -779,6 +779,8 @@ class GLRenderManager {
+ 		data.draw.count = count;
+ 		data.draw.indexType = indexType;
+ 		data.draw.instances = instances;
++		data.draw.minIndex = minIndex;
++		data.draw.maxIndex = maxIndex;
+ 	}
+ 
+ 	enum { MAX_INFLIGHT_FRAMES = 3 };
+diff --git a/GPU/GLES/DrawEngineGLES.cpp b/GPU/GLES/DrawEngineGLES.cpp
+index 7a5c760f9b..a1261dfd56 100644
+--- a/GPU/GLES/DrawEngineGLES.cpp
++++ b/GPU/GLES/DrawEngineGLES.cpp
+@@ -306,10 +306,13 @@ void DrawEngineGLES::Flush() {
+ 		LinkedShader *program = shaderManager_->ApplyFragmentShader(vsid, vshader, pipelineState_, framebufferManager_->UseBufferedRendering());
+ 		GLRInputLayout *inputLayout = SetupDecFmtForDraw(dec_->GetDecVtxFmt());
+ 		if (useElements) {
++			uint32_t minIdx = maxIndex > 0 ? 0u : 1u;
++			uint32_t maxIdx = maxIndex > 0 ? (uint32_t)(maxIndex - 1) : 0u;
+ 			render_->DrawIndexed(inputLayout,
+ 				vertexBuffer, vertexBufferOffset,
+ 				indexBuffer, indexBufferOffset,
+-				glprim[prim], vertexCount, GL_UNSIGNED_SHORT);
++				glprim[prim], vertexCount, GL_UNSIGNED_SHORT,
++				1, minIdx, maxIdx);
+ 		} else {
+ 			render_->Draw(
+ 				inputLayout, vertexBuffer, vertexBufferOffset,
+@@ -425,9 +428,12 @@ void DrawEngineGLES::Flush() {
+ 		if (result.action == SW_DRAW_INDEXED) {
+ 			vertexBufferOffset = (uint32_t)frameData.pushVertex->Push(result.drawBuffer, numDecodedVerts_ * sizeof(TransformedVertex), 4, &vertexBuffer);
+ 			indexBufferOffset = (uint32_t)frameData.pushIndex->Push(inds, sizeof(uint16_t) * result.drawNumTrans, 2, &indexBuffer);
++			uint32_t minIdx = numDecodedVerts_ > 0 ? 0u : 1u;
++			uint32_t maxIdx = numDecodedVerts_ > 0 ? (uint32_t)(numDecodedVerts_ - 1) : 0u;
+ 			render_->DrawIndexed(
+ 				softwareInputLayout_, vertexBuffer, vertexBufferOffset, indexBuffer, indexBufferOffset,
+-				glprim[prim], result.drawNumTrans, GL_UNSIGNED_SHORT);
++				glprim[prim], result.drawNumTrans, GL_UNSIGNED_SHORT,
++				1, minIdx, maxIdx);
+ 		} else if (result.action == SW_CLEAR) {
+ 			u32 clearColor = result.color;
+ 			float clearDepth = result.depth;
