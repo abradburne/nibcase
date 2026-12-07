@@ -1,7 +1,7 @@
 # Pinned upstream core, built separately from the MIT nibcase frontend.
 # Arch Linux ARM's libretro-pcsx-rearmed was built in 2016; this one replaces it.
 pkgname=libretro-pcsx-rearmed-nibos
-pkgver=20261001
+pkgver=20261207
 pkgrel=1
 pkgdesc='PCSX ReARMed (PlayStation) libretro core for nibOS, with the ARM64 dynarec'
 arch=(aarch64)
@@ -11,7 +11,7 @@ depends=(gcc-libs)
 makedepends=(git)
 provides=(libretro-pcsx-rearmed)
 conflicts=(libretro-pcsx-rearmed)
-source=("pcsx::git+https://github.com/libretro/pcsx_rearmed.git#commit=c8816799b50388e61cfe237fe2cdbb7d8175f20a")
+source=("pcsx::git+https://github.com/libretro/pcsx_rearmed.git#commit=739260736b4d6ab22921ffd2391762476199c434")
 sha256sums=('SKIP')
 prepare() {
     cd "$srcdir/pcsx"

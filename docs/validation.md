@@ -267,6 +267,22 @@ core's own, HLE).
   cost, the panels, buttons, sound, a two-disc `.m3u`, the DualShock and a real BIOS are still to
   be checked in play.
 
+## PlayStation: PCSX ReARMed 7392607 (2026-12-07)
+
+The core's pin moved from c881679 to 7392607 (upstream HEAD): CD seek and reset fixes, `.pbp`
+track lengths, save states that kept a memory block at address 0, recompiler invalidation, and
+gpu_neon converted to arm64 assembly (this build's GPU; the Lightrec fixes don't apply, it uses
+ari64). Game: the user's Gran Turismo 2 (USA) (Arcade Mode) (Rev 1) `.chd` on the DS card, no
+BIOS. Old and new core run the same way on the RG DS+, headless, one run each:
+
+| Run | Old p50 / p99 | New p50 / p99 | Video | Audio |
+|---|---|---|---|---|
+| Boot and intro FMV, 3600 frames, `--state-check` | 1.78 / 11.43 ms | 1.85 / 7.01 ms | same | same |
+| Start, then Cross every 300 frames into an Arcade race (lap 1 drawn), 9000 frames | 4.12 / 10.73 ms | 3.85 / 6.88 ms | same | differs |
+
+The race's video hash is identical over all 9000 frames. Its audio differs: the music comes from
+the disc and upstream changed the CD drive's seek and reset timing (`cdrom.c`), so it is not yet
+heard on the device. Both state checks passed; memory peak 99-154 MB.
 
 ## RetroAchievements (2026-10-28)
 
