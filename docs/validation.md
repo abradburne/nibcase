@@ -284,6 +284,32 @@ The race's video hash is identical over all 9000 frames. Its audio differs: the 
 the disc and upstream changed the CD drive's seek and reset timing (`cdrom.c`), so it is not yet
 heard on the device. Both state checks passed; memory peak 99-154 MB.
 
+## Game Gear / Master System: Gearsystem ed987d1 (2026-12-07)
+
+The core's pin moved from 66fe790 (3.9.22) to ed987d1 (3.9.27, upstream HEAD, 89 commits). Game:
+Sonic The Hedgehog 2 (World), Game Gear, zipped, from the DS card. Old and new core on the RG DS+,
+headless, one run each:
+
+| Run | Old p50 / p99 | New p50 / p99 | Video | Audio |
+|---|---|---|---|---|
+| Boot and title, 3600 frames, `--state-check` | 2.36 / 2.85 ms | 1.69 / 2.20 ms | same | same |
+| Start, then right and jump into the first act, 3600 frames | 2.42 / 2.91 ms | 1.72 / 2.16 ms | same | same |
+
+Both state checks passed; the new core is about 29% faster per frame.
+
+## Arcade: FBNeo 74126b8 (2026-12-07)
+
+The core's pin moved from d15071a to 74126b8 (upstream HEAD, 437 commits). Game: Robby Roto
+(`robby.zip`, Bally/Midway MCR), from the nibOS card. Old and new core on the RG DS+, headless,
+one run each:
+
+| Run | Old p50 / p99 | New p50 / p99 | Video | Audio |
+|---|---|---|---|---|
+| Boot and attract, 3600 frames, `--state-check` | 4.51 / 4.71 ms | 4.49 / 5.01 ms | same | same |
+| Coin, start, moves and fire, 3600 frames | 3.55 / 4.68 ms | 3.55 / 4.66 ms | same | same |
+
+Both state checks passed. Only one MCR game was run; the other 436 commits' drivers weren't.
+
 ## RetroAchievements (2026-10-28)
 
 nibcase 0.2.0 (nibkit 0.2.1's nib-cheevos), the DS+ on nibOS 0.1.0-alpha6, signed in as DSlot
