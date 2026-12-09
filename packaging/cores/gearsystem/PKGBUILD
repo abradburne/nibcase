@@ -1,6 +1,6 @@
 # Pinned upstream core, built separately from the MIT nibcase frontend.
 pkgname=libretro-gearsystem
-pkgver=20261207
+pkgver=20261209
 pkgrel=1
 pkgdesc='gearsystem libretro core for nibOS'
 arch=(aarch64)
@@ -8,7 +8,7 @@ url='https://github.com/drhelius/Gearsystem'
 license=(GPL-3.0-or-later)
 depends=(gcc-libs)
 makedepends=(git)
-source=("gearsystem::git+https://github.com/drhelius/Gearsystem.git#commit=ed987d13d329d9172fa24a2e42c336ad1496c348")
+source=("gearsystem::git+https://github.com/drhelius/Gearsystem.git#commit=82c7ed2319afab047633a9df4a72b18ac03fe1df")
 sha256sums=('SKIP')
 build() {
     make -C "$srcdir/gearsystem/platforms/libretro" platform=unix CC='gcc -mcpu=cortex-a55' CXX='g++ -mcpu=cortex-a55'

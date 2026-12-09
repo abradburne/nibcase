@@ -1,7 +1,7 @@
 # Pinned upstream core, built separately from the MIT nibcase frontend.
 # Arcade: Neo Geo, CPS-1/2/3 and the other boards FBNeo plays. Non-commercial (FB Neo licence).
 pkgname=libretro-fbneo
-pkgver=20261207
+pkgver=20261209
 pkgrel=1
 pkgdesc='FinalBurn Neo (arcade) libretro core for nibOS'
 arch=(aarch64)
@@ -9,7 +9,7 @@ url='https://github.com/libretro/FBNeo'
 license=(LicenseRef-FBNeo)
 depends=(gcc-libs)
 makedepends=(git python)
-source=("fbneo::git+https://github.com/libretro/FBNeo.git#commit=74126b8545b2ac860b42d50f970828dca43e6444"
+source=("fbneo::git+https://github.com/libretro/FBNeo.git#commit=8bdc56a8262a4ec48cacabadac816c2ea7739516"
         arcade-list.py)
 sha256sums=('SKIP' 'SKIP')
 build() {

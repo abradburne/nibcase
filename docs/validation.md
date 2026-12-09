@@ -310,6 +310,23 @@ one run each:
 
 Both state checks passed. Only one MCR game was run; the other 436 commits' drivers weren't.
 
+## Game Gear / Master System and arcade: Gearsystem 82c7ed2, FBNeo 8bdc56a (2026-12-09)
+
+Gearsystem ed987d1 → 82c7ed2 (upstream HEAD, 6 commits: desktop file dialogs, MCP, Linux
+package flags) and FBNeo 74126b8 → 8bdc56a (upstream HEAD, 30 commits: input, sound cores,
+Namco System 22, Atari System 2, Konami GX, Model 2 and Neo Geo zoom fixes). Same games as
+2026-12-07, old and new core on the RG DS+, headless, one run each:
+
+| Run | Old p50 / p99 | New p50 / p99 | Video | Audio |
+|---|---|---|---|---|
+| Sonic 2 (GG), boot and title, 3600 frames, `--state-check` | 1.69 / 2.13 ms | 1.69 / 2.16 ms | same | same |
+| Sonic 2 (GG), presses into play, 3600 frames | 1.72 / 2.22 ms | 1.71 / 2.18 ms | same | same |
+| Robby Roto, boot and attract, 3600 frames, `--state-check` | 4.49 / 4.82 ms | 4.50 / 4.74 ms | same | same |
+| Robby Roto, coin, start and moves, 3600 frames | 3.51 / 4.67 ms | 3.51 / 4.94 ms | same | same |
+
+All four state checks passed. FBNeo's changed drivers (System 22, System 2, GX, Model 2, Neo
+Geo) weren't run.
+
 ## RetroAchievements (2026-10-28)
 
 nibcase 0.2.0 (nibkit 0.2.1's nib-cheevos), the DS+ on nibOS 0.1.0-alpha6, signed in as DSlot
