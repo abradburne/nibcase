@@ -12,7 +12,7 @@
 # NIBKIT=<a nibkit checkout> builds against it instead of the tag (nibkit and nib-cheevos patched
 # in, as CONTRIBUTING.md describes; Cargo.lock's nibkit is then replaced in the copy here).
 pkgbase=nibcase
-pkgname=(nibcase nibcase-snes9x nibcase-nestopia nibcase-blastem nibcase-gearsystem nibcase-handy nibcase-gw nibcase-beetle-pce-fast nibcase-beetle-ngp nibcase-beetle-wswan nibcase-pcsx-rearmed nibcase-ppsspp nibcase-fbneo nibcase-picodrive nibcase-beetle-vb nibcase-pokemini nibcase-potator)
+pkgname=(nibcase nibcase-snes9x nibcase-nestopia nibcase-blastem nibcase-gearsystem nibcase-handy nibcase-gw nibcase-beetle-pce-fast nibcase-beetle-ngp nibcase-beetle-wswan nibcase-pcsx-rearmed nibcase-ppsspp nibcase-fbneo nibcase-picodrive nibcase-beetle-vb nibcase-pokemini nibcase-potator nibcase-stella nibcase-prosystem)
 pkgver=0.3.2
 pkgrel=5
 arch=(aarch64)
@@ -64,7 +64,7 @@ package_nibcase() {
     pkgdesc='Dual-screen libretro player for nibOS, with automatic DSlot integration'
     # curl carries the requests to RetroAchievements.
     depends=(sdl2-compat curl)
-    optdepends=('nibcase-snes9x: SNES core (separate noncommercial licence)' 'nibcase-nestopia: NES and Disk System core' 'nibcase-blastem: Mega Drive core' 'nibcase-gearsystem: Game Gear, Master System and SG-1000 core' 'nibcase-handy: Lynx core (requires BIOS)' 'nibcase-gw: Game & Watch core' 'nibcase-beetle-pce-fast: PC Engine and PC Engine CD core' 'nibcase-beetle-ngp: Neo Geo Pocket core' 'nibcase-beetle-wswan: WonderSwan core' 'nibcase-pcsx-rearmed: PlayStation core' 'nibcase-ppsspp: PSP core (OpenGL ES)' 'nibcase-fbneo: Arcade core (separate noncommercial licence)' 'nibcase-picodrive: Mega-CD, 32X and Pico core, second for the other Sega systems (separate noncommercial licence)' 'nibcase-beetle-vb: Virtual Boy core' 'nibcase-pokemini: Pokémon Mini core' 'nibcase-potator: Watara Supervision core')
+    optdepends=('nibcase-snes9x: SNES core (separate noncommercial licence)' 'nibcase-nestopia: NES and Disk System core' 'nibcase-blastem: Mega Drive core' 'nibcase-gearsystem: Game Gear, Master System and SG-1000 core' 'nibcase-handy: Lynx core (requires BIOS)' 'nibcase-gw: Game & Watch core' 'nibcase-beetle-pce-fast: PC Engine and PC Engine CD core' 'nibcase-beetle-ngp: Neo Geo Pocket core' 'nibcase-beetle-wswan: WonderSwan core' 'nibcase-pcsx-rearmed: PlayStation core' 'nibcase-ppsspp: PSP core (OpenGL ES)' 'nibcase-fbneo: Arcade core (separate noncommercial licence)' 'nibcase-picodrive: Mega-CD, 32X and Pico core, second for the other Sega systems (separate noncommercial licence)' 'nibcase-beetle-vb: Virtual Boy core' 'nibcase-pokemini: Pokémon Mini core' 'nibcase-potator: Watara Supervision core' 'nibcase-stella: Atari 2600 core' 'nibcase-prosystem: Atari 7800 core')
     cd "$srcdir/nibcase"
     install -Dm755 -t "$pkgdir/usr/bin" target/release/nibcase target/release/nibcase-test
     install -Dm644 packaging/nibos/90-nibcase-cores.hook "$pkgdir/usr/share/libalpm/hooks/90-nibcase-cores.hook"
@@ -184,4 +184,18 @@ package_nibcase-potator() {
     depends=(nibcase libretro-potator)
     license=(Unlicense)
     install -Dm644 "$_root/packaging/cores/potator/README.md" "$pkgdir/usr/share/doc/nibcase-potator/README.md"
+}
+
+package_nibcase-stella() {
+    pkgdesc='Atari 2600 core for nibcase and automatic DSlot integration'
+    depends=(nibcase libretro-stella)
+    license=(GPL-2.0-or-later)
+    install -Dm644 "$_root/packaging/cores/stella/README.md" "$pkgdir/usr/share/doc/nibcase-stella/README.md"
+}
+
+package_nibcase-prosystem() {
+    pkgdesc='Atari 7800 core for nibcase and automatic DSlot integration'
+    depends=(nibcase libretro-prosystem)
+    license=(GPL-2.0-or-later)
+    install -Dm644 "$_root/packaging/cores/prosystem/README.md" "$pkgdir/usr/share/doc/nibcase-prosystem/README.md"
 }

@@ -158,6 +158,16 @@ impl Menu {
                         add((*what).into(), Value::Text((*does).into()), Item::Info);
                     }
                 }
+                // A console with switches of its own (the Atari 2600's, the 7800's): where
+                // each is on the DS+.
+                let switches = nibcase_libretro::systems::System::from_id(&prefs.system)
+                    .map_or(&[][..], nibcase_libretro::systems::controls);
+                if !switches.is_empty() {
+                    add("Controls".into(), Value::None, Item::Heading);
+                    for (what, does) in switches {
+                        add((*what).into(), Value::Text((*does).into()), Item::Info);
+                    }
+                }
             }
             1 => {}
             2 | 3 => {

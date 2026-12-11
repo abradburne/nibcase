@@ -55,6 +55,11 @@ pub enum System {
     /// Watara's Supervision: `.sv` carts, and `.bin` in its folder, `SUPERVISION` (a bare `.bin`
     /// is a Mega Drive cart).
     Supervision,
+    /// Atari 2600 (VCS): `.a26` carts, or `.bin` in its folder, `A2600`. No BIOS.
+    Atari2600,
+    /// Atari 7800 ProSystem: `.a78` carts (with their header), or `.bin` in its folder, `A7800`.
+    /// The BIOS is the player's own and not needed (the core starts a cart without it).
+    Atari7800,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -138,6 +143,14 @@ pub const CORES: &[CoreSpec] = &[
     CoreSpec {
         name: "potator",
         systems: &[System::Supervision],
+    },
+    CoreSpec {
+        name: "stella",
+        systems: &[System::Atari2600],
+    },
+    CoreSpec {
+        name: "prosystem",
+        systems: &[System::Atari7800],
     },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
@@ -268,7 +281,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 24] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -291,6 +304,8 @@ impl System {
         Self::VirtualBoy,
         Self::PokemonMini,
         Self::Supervision,
+        Self::Atari2600,
+        Self::Atari7800,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -320,6 +335,8 @@ impl System {
             Self::VirtualBoy => "VB",
             Self::PokemonMini => "POKEMINI",
             Self::Supervision => "SUPERVISION",
+            Self::Atari2600 => "A2600",
+            Self::Atari7800 => "A7800",
         }
     }
     pub fn label(self) -> &'static str {
@@ -346,6 +363,8 @@ impl System {
             Self::VirtualBoy => "Virtual Boy",
             Self::PokemonMini => "Pokémon Mini",
             Self::Supervision => "Supervision",
+            Self::Atari2600 => "Atari 2600",
+            Self::Atari7800 => "Atari 7800",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -379,6 +398,9 @@ impl System {
             Self::PokemonMini => &["min"],
             // A .bin is a Mega Drive cart elsewhere: its folder decides.
             Self::Supervision => &["sv", "bin"],
+            // .bin is the Mega Drive's outside these folders: the folder decides.
+            Self::Atari2600 => &["a26", "bin"],
+            Self::Atari7800 => &["a78", "bin"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -469,8 +491,9 @@ impl System {
     }
     pub fn takes(self, path: &Path) -> bool {
         path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-            // Discs aren't played from inside a zip.
-            (e.eq_ignore_ascii_case("zip") && !self.discs())
+            // Discs aren't played from inside a zip. Nor are Atari 2600 carts: Stella knows a
+            // cart by its file name's ending, and refuses one handed over under the zip's.
+            (e.eq_ignore_ascii_case("zip") && !self.discs() && self != Self::Atari2600)
                 || (e.eq_ignore_ascii_case("7z") && self.sets())
                 || self.extensions().iter().any(|x| e.eq_ignore_ascii_case(x))
         })
@@ -540,6 +563,28 @@ pub fn option_default<'a>(id: &str, option: &'a crate::OptionDef) -> &'a str {
         "disabled"
     } else {
         &option.default
+    }
+}
+
+/// The console's buttons and switches as the Play page lists them, for a system whose console
+/// has switches a pad doesn't spell out: the Atari 2600's (Stella's places for them, with Color
+/// and Black/White moved to X and Y by the player's `layout.rs`) and the 7800's (ProSystem's).
+pub fn controls(system: System) -> &'static [(&'static str, &'static str)] {
+    match system {
+        System::Atari2600 => &[
+            ("B", "Fire"),
+            ("Select / Start", "Game Select / Game Reset"),
+            ("L / L2", "Left difficulty A / B"),
+            ("R / R2", "Right difficulty A / B"),
+            ("X / Y", "TV type: Color / Black & white"),
+        ],
+        System::Atari7800 => &[
+            ("B / A", "Left button / Right button"),
+            ("Start / Select", "Pause / Select"),
+            ("X", "Reset"),
+            ("L / R", "Left / Right difficulty"),
+        ],
+        _ => &[],
     }
 }
 
@@ -830,5 +875,40 @@ mod tests {
         assert!(System::Sega32x.takes(Path::new("Coast.zip")));
         assert_eq!(System::MegaCd.bios_one_of().len(), 3);
         assert!(System::MegaDrive.bios_one_of().is_empty());
+    }
+    #[test]
+    fn atari_2600_and_7800() {
+        for (name, system) in [
+            ("Coast.a26", System::Atari2600),
+            ("/Roms/A2600/Coast.bin", System::Atari2600),
+            ("Coast.a78", System::Atari7800),
+            ("/Roms/A7800/Coast.bin", System::Atari7800),
+            ("/Roms/A7800/Coast.zip", System::Atari7800),
+            // Outside their folders a .bin is a Mega Drive cart.
+            ("Coast.bin", System::MegaDrive),
+        ] {
+            assert_eq!(System::from_rom(Path::new(name)), Some(system), "{name}");
+        }
+        assert_eq!(System::Atari2600.default_core(), "stella");
+        assert_eq!(System::Atari7800.default_core(), "prosystem");
+        assert_eq!(
+            System::from_core(Path::new("/usr/lib/libretro/stella_libretro.so")),
+            Some(System::Atari2600)
+        );
+        assert_eq!(
+            System::of_core(Path::new("prosystem_libretro.so")),
+            [System::Atari7800]
+        );
+        // No BIOS is asked for: the 7800's is the player's to add, and the core plays without.
+        for system in [System::Atari2600, System::Atari7800] {
+            assert_eq!(system.bios(), None);
+            assert!(system.optional_bios().is_empty() && !system.discs());
+            assert!(!controls(system).is_empty());
+        }
+        // Stella refuses a zipped cart (it goes by the file's name); ProSystem plays one.
+        assert!(!System::Atari2600.takes(Path::new("/Roms/A2600/Coast.zip")));
+        assert!(System::Atari2600.takes(Path::new("/Roms/A2600/Coast.BIN")));
+        assert!(System::Atari7800.takes(Path::new("/Roms/A7800/Coast.zip")));
+        assert!(controls(System::Snes).is_empty());
     }
 }
