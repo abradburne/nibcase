@@ -58,7 +58,12 @@ cards, controller and BIOS.
 Install `nibcase` and the integration for each core you want, `nibcase-<core>`
 (`nibcase-snes9x`, `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`, `nibcase-gw`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-beetle-vb`, `nibcase-pokemini`, `nibcase-potator` `nibcase-fbneo`, `nibcase-stella`, `nibcase-prosystem` `nibcase-fbneo`, `nibcase-flycast` `nibcase-fbneo`, `nibcase-mupen64plus-next` `nibcase-fbneo`, `nibcase-fake08`, `nibcase-tic80`, `nibcase-wasm4`, `nibcase-ardens`), which pulls in the core's own package. Installing, upgrading or removing
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`,
+`nibcase-beetle-vb`, `nibcase-pokemini`, `nibcase-potator`, `nibcase-stella`,
+`nibcase-prosystem`, `nibcase-gearcoleco`, `nibcase-freeintv`, `nibcase-vecx`,
+`nibcase-beetle-supergrafx`, `nibcase-beetle-pcfx`, `nibcase-neocd`, `nibcase-flycast`,
+`nibcase-yabause`, `nibcase-yabasanshiro`, `nibcase-mupen64plus-next`, `nibcase-fake08`,
+`nibcase-tic80`, `nibcase-wasm4`, `nibcase-ardens`), which pulls in the core's own package. Installing, upgrading or removing
 one runs a package hook that asks the core for its options and writes or removes its DSlot
 description; DSlot shows the system's page once it has games. Your own descriptions in DSlot's
 folders still win. No game, BIOS or core binary is part of nibcase.

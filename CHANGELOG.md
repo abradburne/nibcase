@@ -18,8 +18,6 @@
   - The Supervision's LCD is four times its size.
   - Not yet measured on the RG DS+, and no RetroAchievements yet: nibkit's nib-cheevos doesn't
     name the three consoles (docs/retroachievements.md).
-
-
 - **Atari 2600 and Atari 7800**, through Stella (`nibcase-stella`, with `libretro-stella` built
   pinned at its 7.0c release) and ProSystem (`nibcase-prosystem`, with `libretro-prosystem`
   built pinned at 8a88014), both GPL-2.0-or-later: `.a26` carts in `Roms/A2600` and `.a78`
@@ -31,8 +29,6 @@
   consoles' switches (Select, Reset, the difficulty switches, Pause). Checked in the build
   machine only; not yet run on the RG DS+. RetroAchievements wait for nibkit to name the two
   consoles.
-
-
 - **ColecoVision, Intellivision and Vectrex**, through Gearcoleco (`nibcase-gearcoleco`),
   FreeIntv (`nibcase-freeintv`) and vecx (`nibcase-vecx`), each core built pinned
   (`packaging/cores/`). Carts in `Roms/COLECO` (`.col`, `.rom`, `.bin`), `Roms/INTV` (`.int`,
@@ -46,8 +42,6 @@
   core's own, over the game while L or R is held, and its stick is the 16-direction disc. The
   Vectrex is drawn by the GPU at the panel's 768 rows, upright in its own shape, and its stick
   is the Vectrex's. The menu's Play page lists these systems' controls.
-
-
 - **PC Engine SuperGrafx**, through Beetle SuperGrafx (`nibcase-beetle-supergrafx`, with Arch
   Linux ARM's `libretro-beetle-supergrafx`): HuCards (`.sgx`, or `.pce` there) in `Roms/SGFX`,
   no BIOS. Beetle PCE Fast stays the PC Engine's core.
@@ -61,8 +55,6 @@
   loader's or CDZ's; a loose `neocd_z.rom` and the like in `BIOS/` is found too), linked into a
   folder of nibcase's so the core never writes to the player's. 4:3, as the arcade Neo Geo.
 - RetroAchievements are not earned for the three yet (docs/retroachievements.md).
-
-
 - **Dreamcast**, through Flycast (`nibcase-flycast`, with Arch Linux ARM's `libretro-flycast`,
   GPL-2.0): discs in `Roms/DREAMCAST` as `.chd`, `.gdi`, `.cue`, `.cdi` or an `.m3u` of a game's discs.
   The second core that draws with the GPU (OpenGL ES 3, depth and stencil). The BIOS
@@ -77,8 +69,6 @@
   A value a core never offered is still an error.
 - **EGL and GLES stay loaded** once a core has had a context: Flycast deletes GL buffers from
   static destructors when its library closes, and crashed on exit in an unloaded libGLdispatch.
-
-
 - **Saturn, as two candidates to measure** (not yet run on the RG DS+; the system may not
   stay): discs (`.chd`, `.cue`, and `.m3u` for Yabause) in `Roms/SATURN`, through **Yabause**
   (`nibcase-yabause`, Arch Linux ARM's `libretro-yabause`: software-rendered, no BIOS needed)
@@ -93,8 +83,6 @@
   the samples.
 - **A playlist isn't handed to a core that reads none**: an `.m3u` for a core whose extensions
   don't list it is refused with a message (YabaSanshiro started with an empty drive).
-
-
 - **Nintendo 64**, through Mupen64Plus-Next (`nibcase-mupen64plus-next`, with
   `libretro-mupen64plus-next-nibos`, built pinned for OpenGL ES 3 from
   `packaging/cores/mupen64plus-next`): carts in `Roms/N64` (`.z64`, `.n64`, `.v64`, or a zip of
@@ -104,8 +92,6 @@
   speed there isn't known. RetroAchievements wait for nibkit's console list.
 - A state a core refuses before its first frame is tried again after one frame (Mupen64Plus-Next
   refuses, without the quirk that says so, and a game's resume point was skipped).
-
-
 - **PICO-8 carts**, through FAKE-08 (`nibcase-fake08`, MIT), a free reimplementation of the
   fantasy console, built pinned with two patches (`packaging/cores/fake08/`). `Roms/PICO8`:
   `.p8.png` (the cartridge's picture) and `.p8`, zipped or not. A `.p8.png` is known by both

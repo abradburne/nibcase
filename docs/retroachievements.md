@@ -262,7 +262,6 @@ console) and GD-ROM tracks in the CHD reader. **Then, on the DS+:** a Dreamcast 
 as a `.gdi` or `.chd` (not a `.cdi`), played to its placard with `NIBCASE_DEBUG=cheevos`, before
 `System::achievements` declares it.
 
-
 ## The Saturn
 
 Not declared, and not yet possible: three things were checked in the build machine (2026-12-11),
@@ -348,4 +347,3 @@ nothing up. That list is nibkit's to change.
   rules out no option. Needed in nibkit: `cart("ARDUBOY", 71, "Arduboy", &["hex",
   "arduboy"])`, and zip hashing for `.arduboy`. Then one game with a set, played to its
   placard on the device.
-

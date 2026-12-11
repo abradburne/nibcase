@@ -681,7 +681,6 @@ costs on the DS+'s Cortex-A55.
   its BIOS; DSlot starting a game of either; RetroAchievements
   ([RetroAchievements](retroachievements.md): nibkit has to name the consoles first).
 
-
 ## ColecoVision, Intellivision and Vectrex (2026-12-11)
 
 Build machine only (aarch64 Arch Linux VM, Mesa's llvmpipe for OpenGL ES): nothing was
@@ -865,7 +864,6 @@ runs; nothing here says how fast the Cortex-A55 and the Mali-G52 play a Dreamcas
    Skipping / Auto Skip Frame, Anisotropic Filtering off (the core's default is 4), Mipmapping
    off, Delay Frame Swapping, then a pinned build of the core for the Cortex-A55 with LTO as
    PPSSPP's. Never SH4 underclocking by default: RetroAchievements refuses it.
-
 
 ## Saturn: two candidate cores, in the build machine only (2026-12-11)
 
@@ -1121,4 +1119,3 @@ frame's cost is given.
 - **Checks:** `make check` passes (`arduboy_games`, `registration.rs`).
 - **Not checked:** anything on the device; sound by ear; a save across two runs; how long the
   17 MB resume state takes to write to a card.
-

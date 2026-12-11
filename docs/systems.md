@@ -53,15 +53,12 @@ game (the Atari 2600 aside); disc systems never do.
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-beetle-vb`, `nibcase-pokemini`, `nibcase-potator`), which depends on the core's and registers it with DSlot: an alpm hook
 `nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`,
-`nibcase-stella`, `nibcase-prosystem`), which depends on the core's and registers it with DSlot: an alpm hook
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-gearcoleco`, `nibcase-freeintv`, `nibcase-vecx`), which depends on the core's and registers it with DSlot: an alpm hook
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-beetle-supergrafx`, `nibcase-beetle-pcfx`, `nibcase-neocd`), which depends on the core's and registers it with DSlot: an alpm hook
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-flycast`), which depends on the core's and registers it with DSlot: an alpm hook
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-yabause`, `nibcase-yabasanshiro`), which depends on the core's and registers it with DSlot: an alpm hook
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-mupen64plus-next`), which depends on the core's and registers it with DSlot: an alpm hook
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-fake08`, `nibcase-tic80`, `nibcase-wasm4`, `nibcase-ardens`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-beetle-vb`, `nibcase-pokemini`, `nibcase-potator`, `nibcase-stella`,
+`nibcase-prosystem`, `nibcase-gearcoleco`, `nibcase-freeintv`, `nibcase-vecx`,
+`nibcase-beetle-supergrafx`, `nibcase-beetle-pcfx`, `nibcase-neocd`, `nibcase-flycast`,
+`nibcase-yabause`, `nibcase-yabasanshiro`, `nibcase-mupen64plus-next`, `nibcase-fake08`,
+`nibcase-tic80`, `nibcase-wasm4`, `nibcase-ardens`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -69,31 +66,27 @@ contains a core.
 
 **Licences.** nibcase is MIT; each core keeps its own. **Snes9x, FinalBurn Neo and PicoDrive
 are non-commercial**: none may be part of any commercial distribution, and FinalBurn Neo's
-licence also forbids asking for donations for a project that uses its source. Every other core
-listed is free (GPL-2.0, GPL-3.0 or Zlib; Potator is in the public domain, by the Unlicense)
-and may be distributed with the usual obligations (the core's source for the GPL ones).
+licence also forbids asking for donations for a project that uses its source.
 **vecx is non-commercial too, as built**: its code is GPL-3.0, but the Vectrex's system ROM
 (with Mine Storm) is compiled into it, and that ROM's rights holder, Smith Engineering, allowed
 only not-for-profit copies (`packaging/cores/vecx/README.md` has the source of that).
-(the core's source for the GPL ones). **NeoCD is non-commercial too**: its own code is
+**NeoCD is non-commercial too**: its own code is
 LGPL-3.0, but the Z80 it is built with (`src/3rdparty/z80/z80.cpp`, Juergen Buchmueller's) is
 "freeware for non-commercial purposes", and its YM2610 is MAME's `fm.c` (GPL-2.0-or-later by its
-header file); the package installs both licence texts.
-listed is free (GPL-2.0, GPL-3.0, MIT or Zlib) and may be distributed with the usual obligations
+header file); the package installs both licence texts. Every other core
+listed is free (GPL-2.0, GPL-3.0, MIT or Zlib; Potator is in the public domain, by the Unlicense)
+and may be distributed with the usual obligations (the core's source for the GPL ones).
 
 **`.chd` and `.cue`** belong to PC Engine CD, Mega-CD and PlayStation, and `.chd` and `.pbp` to
-the PSP too: the folder decides which. A Pico cart is a Mega Drive dump, known by its folder too,
+the PSP too, and `.chd`, `.cue` and `.m3u` to the Dreamcast: the folder decides which, as it
+does for the PC-FX's and the Neo Geo CD's discs, and for a SuperGrafx card named `.pce` (`.gdi`
+and `.cdi` are the Dreamcast's alone). A Pico cart is a Mega Drive dump, known by its folder too,
 and a Supervision cart named `.bin` is the Supervision's only in `SUPERVISION` (a `.bin`
 anywhere else is a Mega Drive cart).
 So is an Atari 2600 or 7800 cart named `.bin`: in `Roms/A2600` or `Roms/A7800` it is theirs,
 anywhere else the Mega Drive's; `.a26` and `.a78` are theirs wherever they are.
 `.bin` and `.rom` are ColecoVision's, Intellivision's and Vectrex's as well, by the folder.
-the PSP too: the folder decides which, as it does for the PC-FX's and the Neo Geo CD's discs,
-and for a SuperGrafx card named `.pce`. A Pico cart is a Mega Drive dump, known by its folder too.
-the PSP too, and all three and `.m3u` to the Dreamcast: the folder decides which (`.gdi` and
-`.cdi` are the Dreamcast's alone). A Pico cart is a Mega Drive dump, known by its folder too.
-the PSP too: the folder decides which. A Pico cart is a Mega Drive dump, known by its folder too. An `.arduboy` is a zip itself, which the core opens (nibcase unpacks
-only `.zip`).
+An `.arduboy` is a zip itself, which the core opens (nibcase unpacks only `.zip`).
 A PICO-8 picture cart has two extensions, `.p8.png`, and is known by both together: no other
 `.png` is a game.
 
@@ -140,8 +133,10 @@ card (`/mnt/roms/BIOS` or the second card's); nibcase uses the card that has the
 | `mpr-17933.bin` | Saturn | the same | `3240872c70984b6cbfda1586cab68dbe` | US and European BIOS; Beetle Saturn's page. Both cores look for it third. |
 
 A system whose BIOS is required doesn't start without it, and says which file is missing and
-where it looked ; the Intellivision, which needs two, names each one missing. Fast, looked. Checksums are libretro's documentation's (the Handy, Beetle PCE Fast and PCSX
-ReARMed and PokeMini and ProSystem ; Gearcoleco's and FreeIntv's three above PC-FX and PCSX and Flycast pages) and, for `disksys.rom`, the player's checked file.
+where it looked; the Intellivision, which needs two, names each one missing. Checksums are
+libretro's documentation's (the Handy, Beetle PCE Fast, Beetle PC-FX, PCSX ReARMed, PokeMini,
+ProSystem and Flycast pages; Gearcoleco's and FreeIntv's for `colecovision.rom`, `exec.bin` and
+`grom.bin`) and, for `disksys.rom`, the player's checked file.
 
 ## Notes by system
 
@@ -664,25 +659,6 @@ buttons. No BIOS. Played by Ardens, which simulates the Arduboy FX too.
   Arduous (GPL-3.0) loaded no `.arduboy`. Arduous isn't registered.
 - **RetroAchievements:** not yet ([retroachievements.md](retroachievements.md)).
 
-## What every system shares
-
-- **The menu** is nibkit's, as in DSlot, inkdot and DSperate: Play, States, Game, the console's
-  defaults, System, and on nibOS Connections (nibkit's ready-made page: Wi-Fi and Bluetooth on or
-  off, paired devices connected or disconnected with one press). **States** has the resume point as its own tile at the left, labelled with
-  when it was written, then six numbered slots with their times; the page opens on slot 1, Left
-  reaches the resume tile, and it can be loaded but never saved over.
-- **Buttons:** Back opens and closes the menu; Menu saves and quits; Menu + R / L quick save and
-  load; Menu + Select fast-forwards while held; Menu + volume is nibOS's brightness.
-- **A game's saves folder is the game's, not the core's.** Every core that plays a system uses
-  `Saves/<folder>/<game>/`, and the player may switch cores. Another core's resume state is moved
-  aside to `<game>.auto-<core>.state` and comes back when that core plays again; a battery save of
-  another size is loaded as far as it fits, the original kept as `<game>.srm.<size>.bak`; battery
-  memory a core shows only after its first frame is loaded then, and never written before it is
-  loaded. Cores without save states (gw-libretro) quit cleanly without a resume state.
-- **Settings** have three levels (game, console, default) with the "Use …" rule; options a core's
-  description declares live in DSlot's settings, the rest in nibcase's own file. A game's own
-  defaults (a WonderSwan game's orientation) sit below any level the player set.
-
 ### SuperGrafx
 
 Beetle SuperGrafx plays a card as a SuperGrafx game when its name ends `.sgx` or its checksum is
@@ -736,3 +712,22 @@ RetroAchievements has a rule against neither.
 **Display.** 304 x 224 (the core leaves 8 of the console's 320 columns off each side; its
 Horizontal Overscan option), at the 4:3 of the television, as the arcade Neo Geo: nibcase asks the core for its 4:3 shape rather than square
 pixels. Buttons are the core's: the pad's A, B, C and D on B, A, Y and X.
+
+## What every system shares
+
+- **The menu** is nibkit's, as in DSlot, inkdot and DSperate: Play, States, Game, the console's
+  defaults, System, and on nibOS Connections (nibkit's ready-made page: Wi-Fi and Bluetooth on or
+  off, paired devices connected or disconnected with one press). **States** has the resume point as its own tile at the left, labelled with
+  when it was written, then six numbered slots with their times; the page opens on slot 1, Left
+  reaches the resume tile, and it can be loaded but never saved over.
+- **Buttons:** Back opens and closes the menu; Menu saves and quits; Menu + R / L quick save and
+  load; Menu + Select fast-forwards while held; Menu + volume is nibOS's brightness.
+- **A game's saves folder is the game's, not the core's.** Every core that plays a system uses
+  `Saves/<folder>/<game>/`, and the player may switch cores. Another core's resume state is moved
+  aside to `<game>.auto-<core>.state` and comes back when that core plays again; a battery save of
+  another size is loaded as far as it fits, the original kept as `<game>.srm.<size>.bak`; battery
+  memory a core shows only after its first frame is loaded then, and never written before it is
+  loaded. Cores without save states (gw-libretro) quit cleanly without a resume state.
+- **Settings** have three levels (game, console, default) with the "Use …" rule; options a core's
+  description declares live in DSlot's settings, the rest in nibcase's own file. A game's own
+  defaults (a WonderSwan game's orientation) sit below any level the player set.
