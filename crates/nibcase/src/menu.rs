@@ -158,6 +158,15 @@ impl Menu {
                         add((*what).into(), Value::Text((*does).into()), Item::Info);
                     }
                 }
+                // A controller that isn't a pad (a keypad, a disc, an analog stick): how the
+                // DS+ plays it.
+                let controls = crate::keypad::controls(&prefs.system);
+                if !controls.is_empty() {
+                    add("Controls".into(), Value::None, Item::Heading);
+                    for (what, does) in controls {
+                        add((*what).into(), Value::Text((*does).into()), Item::Info);
+                    }
+                }
             }
             1 => {}
             2 | 3 => {

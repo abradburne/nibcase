@@ -1,0 +1,19 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+pkgname=libretro-freeintv
+pkgver=20261128
+pkgrel=1
+pkgdesc='FreeIntv libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/libretro/FreeIntv'
+license=(GPL-2.0-or-later)
+depends=(glibc)
+makedepends=(git)
+source=("freeintv::git+https://github.com/libretro/FreeIntv.git#commit=23fdc03330c31dc7c866ef216a74baf25e4095e5")
+sha256sums=('SKIP')
+build() {
+    make -C "$srcdir/freeintv" platform=unix CC='gcc -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/freeintv/freeintv_libretro.so" "$pkgdir/usr/lib/libretro/freeintv_libretro.so"
+    install -Dm644 "$srcdir/freeintv/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

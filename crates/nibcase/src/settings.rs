@@ -49,13 +49,19 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// (960 x 544) by whole steps with square pixels, as every cartridge's is; its stick is the PSP's.
 /// An arcade board's picture is the shape of its cabinet's 4:3 monitor (3:4 for an upright one),
 /// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps.
+/// A Vectrex draws lines, not pixels, on an upright 33:41 tube: it is fitted to the panel's
+/// height in its own shape (the core draws it at that size, `HANDHELD_DEFAULTS`), and its stick
+/// is the Vectrex's analog stick. A ColecoVision's 256 x 192 is the panel's 1024 x 768 at four
+/// times, by whole steps; its bottom panel is on in play, for the controller's keypad
+/// (keypad.rs). An Intellivision's 352 x 224 goes twice into the panel by whole steps (Fit
+/// fills its width); its stick is the controller's 16-direction disc.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(
             "scale",
             "Scale",
             &[("integer", "Integer"), ("fit", "Fit")],
-            if matches!(system, "GW" | "PS") {
+            if matches!(system, "GW" | "PS" | "VECTREX") {
                 "fit"
             } else {
                 "integer"
@@ -81,7 +87,11 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "bottom",
             "Bottom screen in play",
             &[("off", "Off"), ("on", "On")],
-            "off",
+            if crate::keypad::pad(system).is_some() {
+                "on"
+            } else {
+                "off"
+            },
         ),
         Def {
             key: "resume".into(),
@@ -90,13 +100,14 @@ pub fn frontend(system: &str) -> Vec<Def> {
             levels: Levels::CONSOLE_AND_GAME,
             default: Some(true.into()),
         },
-        // A PSP has an analog stick of its own: the stick is that, and the D-pad the D-pad.
+        // A PSP has an analog stick of its own: the stick is that, and the D-pad the D-pad. So
+        // has a Vectrex; an Intellivision's disc has 16 directions, which the stick gives it.
         Def {
             key: "stick".into(),
             label: "Stick as D-pad".into(),
             kind: Kind::Toggle,
             levels: Levels::CONSOLE_AND_GAME,
-            default: Some((system != "PSP").into()),
+            default: Some((!matches!(system, "PSP" | "INTV" | "VECTREX")).into()),
         },
     ];
     if system == "PS" {
@@ -317,6 +328,26 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn early_consoles_defaults() {
+        let default = |system: &str, key: &str| {
+            let def = frontend(system).into_iter().find(|d| d.key == key).unwrap();
+            def.default.unwrap()
+        };
+        // The Vectrex fitted in its own shape, its stick the Vectrex's; the Intellivision's
+        // stick its disc; the ColecoVision's stick its joystick, its keypad on the bottom.
+        assert_eq!(default("VECTREX", "scale"), Value::from("fit"));
+        assert_eq!(default("VECTREX", "aspect"), Value::from("square"));
+        assert_eq!(default("VECTREX", "stick"), Value::from(false));
+        assert_eq!(default("INTV", "stick"), Value::from(false));
+        assert_eq!(default("INTV", "scale"), Value::from("integer"));
+        assert_eq!(default("COLECO", "stick"), Value::from(true));
+        assert_eq!(default("COLECO", "scale"), Value::from("integer"));
+        assert_eq!(default("COLECO", "bottom"), Value::from("on"));
+        assert_eq!(default("INTV", "bottom"), Value::from("off"));
+        assert_eq!(default("SFC", "bottom"), Value::from("off"));
+        assert_eq!(default("SFC", "stick"), Value::from(true));
+    }
     #[test]
     fn names_match_dslot() {
         for name in [

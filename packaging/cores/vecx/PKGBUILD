@@ -1,0 +1,29 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+#
+# The core's code is GPL-3.0. The Vectrex's system ROM (with Mine Storm) is built into it
+# (bios/system.h); that ROM is not GPL: its rights holder, Smith Engineering, allows copies of
+# the Vectrex's original software that are not for profit. So this package is non-commercial,
+# as packaging/cores/vecx/README.md says, and that note is installed beside the licence.
+#
+# Built with a GPU renderer for OpenGL ES 3 (HAS_GPU, HAS_GLES, GLES3): nibcase gives it an
+# OpenGL ES 3 context, as it does PPSSPP. The software renderer stays in, the core's option.
+pkgname=libretro-vecx
+pkgver=20261016
+pkgrel=1
+pkgdesc='vecx libretro core for nibOS (Vectrex; system ROM built in, non-commercial)'
+arch=(aarch64)
+url='https://github.com/libretro/libretro-vecx'
+license=(GPL-3.0-only LicenseRef-Vectrex-ROM)
+depends=(glibc libglvnd)
+makedepends=(git)
+source=("vecx::git+https://github.com/libretro/libretro-vecx.git#commit=dccff5402a16d1ea7c112095a8e42632bf149506")
+sha256sums=('SKIP')
+_readme=$(cd "$startdir" && pwd)/README.md
+build() {
+    make -C "$srcdir/vecx" -f Makefile.libretro platform=unix HAS_GPU=1 HAS_GLES=1 GLES3=1 CC='gcc -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/vecx/vecx_libretro.so" "$pkgdir/usr/lib/libretro/vecx_libretro.so"
+    install -Dm644 "$srcdir/vecx/LICENSE.md" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.md"
+    install -Dm644 "$_readme" "$pkgdir/usr/share/licenses/$pkgname/VECTREX-ROM.md"
+}

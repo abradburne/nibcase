@@ -1,0 +1,19 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+pkgname=libretro-gearcoleco
+pkgver=20261208
+pkgrel=1
+pkgdesc='gearcoleco libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/drhelius/Gearcoleco'
+license=(GPL-3.0-or-later)
+depends=(gcc-libs)
+makedepends=(git)
+source=("gearcoleco::git+https://github.com/drhelius/Gearcoleco.git#commit=c6412a616329fbf01cc5229d7f88db0a04993bb6")
+sha256sums=('SKIP')
+build() {
+    make -C "$srcdir/gearcoleco/platforms/libretro" platform=unix CC='gcc -mcpu=cortex-a55' CXX='g++ -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/gearcoleco/platforms/libretro/gearcoleco_libretro.so" "$pkgdir/usr/lib/libretro/gearcoleco_libretro.so"
+    install -Dm644 "$srcdir/gearcoleco/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
