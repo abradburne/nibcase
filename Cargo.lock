@@ -611,8 +611,8 @@ dependencies = [
 
 [[package]]
 name = "nib-cheevos"
-version = "0.4.1"
-source = "git+https://github.com/abradburne/nibkit?tag=v0.4.1#2264604c0886e414d4214714b93e892bd8770e74"
+version = "0.6.2"
+source = "git+https://github.com/abradburne/nibkit?tag=v0.6.2#8c98ef945791ee2f4fd7ecb837e6cd5df98fc01f"
 dependencies = [
  "cc",
  "chd",
@@ -659,8 +659,8 @@ dependencies = [
 
 [[package]]
 name = "nibkit"
-version = "0.4.1"
-source = "git+https://github.com/abradburne/nibkit?tag=v0.4.1#2264604c0886e414d4214714b93e892bd8770e74"
+version = "0.6.2"
+source = "git+https://github.com/abradburne/nibkit?tag=v0.6.2#8c98ef945791ee2f4fd7ecb837e6cd5df98fc01f"
 dependencies = [
  "fontdue",
  "libc",

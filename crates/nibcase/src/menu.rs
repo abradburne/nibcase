@@ -276,6 +276,8 @@ impl Menu {
             } else {
                 "A  choose   ·   B  resume   ·   Y  inherit   ·   L / R  page".into()
             },
+            // Every page here is rows to choose from; none is a page of text.
+            reading: false,
         };
         self.rows.settle();
         let tabs = self.tabs(

@@ -78,8 +78,8 @@ under their own licences, and never built into nibcase: docs/systems.md lists th
 | memchr | 2.8.3 | Unlicense OR MIT | nibos, stock, desktop |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | nibos, stock, desktop |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | nibos, stock, desktop |
-| nib-cheevos | 0.4.1 | MIT | nibos, stock, desktop |
-| nibkit | 0.4.1 | MIT AND OFL-1.1 | nibos, stock, desktop |
+| nib-cheevos | 0.6.2 | MIT | nibos, stock, desktop |
+| nibkit | 0.6.2 | MIT AND OFL-1.1 | nibos, stock, desktop |
 | num-derive | 0.4.2 | MIT OR Apache-2.0 | nibos, stock, desktop |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 | nibos, stock, desktop |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | nibos |
@@ -3951,7 +3951,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### nib-cheevos 0.4.1 (LICENSE-MIT); nibkit 0.4.1 (LICENSE-MIT)
+### nib-cheevos 0.6.2 (LICENSE-MIT); nibkit 0.6.2 (LICENSE-MIT)
 
 ```
 MIT License

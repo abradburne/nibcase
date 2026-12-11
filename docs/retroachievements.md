@@ -35,6 +35,12 @@ rest should need only that check: play one game with a set (DSlot's command, wit
 environment; `NIBCASE_DEBUG=cheevos`), see the placard, and add the system to
 `System::achievements` in `crates/nibcase-libretro/src/systems.rs`.
 
+Since nibkit 0.6.2 (2026-12-12) nib-cheevos names every system marked "not yet" above (`VB`,
+`POKE`, `SUPERVISION`, `A2600`, `A7800`, `COLECO`, `INTV`, `VECTREX`, `SGFX`, `PCFX`, `NEOCD`,
+`DREAMCAST`, `SATURN`, `N64`, `TIC80`, `WASM4`, `ARDUBOY`), and nibcase builds against it: where a
+row or a section below says the console table is what is missing, only the placard check is
+left. An Arduboy `.arduboy` package and a Dreamcast `.cdi` still have no hash.
+
 ## ColecoVision, Intellivision and Vectrex
 
 Checked in rcheevos 12.4's source (nib-cheevos' copy) and against the cores in a VM, not with

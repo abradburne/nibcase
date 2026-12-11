@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **nibkit 0.6.2** (from 0.4.1): nib-cheevos names the new systems' folders for
+  RetroAchievements (none is declared in `System::achievements` until its placard has been
+  seen on the device), and the pause menu sets nibkit 0.5's `Menu::reading` off.
 - **Virtual Boy, Pokémon Mini and Watara Supervision**, through Beetle VB (`nibcase-beetle-vb`,
   GPL-2.0), PokeMini (`nibcase-pokemini`, GPL-3.0) and Potator (`nibcase-potator`, public
   domain), each core built pinned (`packaging/cores/`). `Roms/VB` (`.vb`, `.vboy`),
