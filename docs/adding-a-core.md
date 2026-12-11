@@ -147,5 +147,14 @@ Each of these cost a bug on the device; each now has a test.
   core skips it itself. Never modify a player's file.
 - **Package metadata can be wrong about licences**: read the core's own licence file (Arch Linux
   ARM once listed two non-commercial cores as BSD).
+- **A core's sound may come from a thread of its own**: YabaSanshiro's sound chip runs on one
+  and calls the audio callback from it, where the call's context isn't set; those samples are
+  kept and joined to the frame's (`outside_audio`; testcore's mode 12). A silent core that
+  plays elsewhere is this.
+- **A core may load what it can't read**: YabaSanshiro lists no `.m3u`, takes one and starts
+  with an empty drive. A playlist goes only to a core whose extensions list it.
+- **A core's states may be for one session only** (libretro's single-session quirk: Yabause,
+  YabaSanshiro): none is kept, so there is no resume. `nibcase-test --state-check` passes all
+  the same, within its one session: check the player's saves folder after quitting too.
 - **Measure a core before making it the default**: `nibcase-test --bench CORE ROM` on the
   device. bsnes ran Donkey Kong Country at ~77 fps headless, too slow to play, and was dropped.

@@ -286,3 +286,30 @@ fn a_cores_memory_map_and_memory_in_place() {
     assert!(core.memory_map().is_empty());
     assert_eq!(core.memory_maps(), 0);
 }
+
+/// A core whose sound comes from a thread of its own (YabaSanshiro's sound chip): the samples
+/// are the frame's, though the call's context isn't that thread's.
+#[test]
+fn sound_from_a_cores_own_thread_is_the_frames() {
+    let _lock = SERIAL.lock().unwrap();
+    let mut core = Core::open(config()).unwrap();
+    core.load_game(&game(12)).unwrap();
+    let audio = core.run(0, [0; 2], false, 50).unwrap();
+    assert_eq!(audio, [0, 0, 100, -100, 200, -200, 300, -300, 400, -400]);
+    let audio = core.run(0, [0; 2], false, 50).unwrap();
+    assert_eq!(audio[..2], [1, -1], "nothing kept from the frame before");
+    assert_eq!(audio.len(), 10);
+}
+
+/// A core that doesn't list `.m3u` isn't handed a playlist (YabaSanshiro would start with an
+/// empty drive).
+#[test]
+fn a_playlist_is_refused_by_a_core_that_reads_none() {
+    let _lock = SERIAL.lock().unwrap();
+    let mut core = Core::open(config()).unwrap();
+    let list = fixture().parent().unwrap().join("Game.m3u");
+    std::fs::write(&list, "Game (Disc 1).chd\n").unwrap();
+    let said = core.load_game(&list).unwrap_err();
+    assert!(said.contains("doesn't play an .m3u playlist"), "{said}");
+    core.load_game(&game(0)).unwrap();
+}

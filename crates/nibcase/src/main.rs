@@ -219,6 +219,11 @@ fn run() -> Result<(), String> {
             ));
         }
     }
+    // A core that can't start without a BIOS another core of the system plays without
+    // (YabaSanshiro, the Saturn's) says so too, and which core does.
+    if let Some(needed) = bios_for_core(&args.core, &args.system, &bios) {
+        return Err(needed);
+    }
     let mut prefs = Preferences::new(&args.core, &args.system, &name, args.options.clone());
     let mut core = Core::open(Config {
         core: args.core.clone(),
@@ -514,6 +519,37 @@ impl CoreFiles {
         Ok(system.to_owned())
     }
 }
+/// What to say when the core at `core` can't start a game of `system` without one of the
+/// system's BIOS files and none is in `bios` (`systems::core_needs_bios`); `None` when it can.
+fn bios_for_core(core: &Path, system: &str, bios: &Path) -> Option<String> {
+    let system = System::from_id(system)?;
+    let stem = core.file_stem()?.to_str()?;
+    let name = stem.strip_suffix("_libretro").unwrap_or(stem);
+    let files = system.optional_bios();
+    if !nibcase_libretro::systems::core_needs_bios(name, system)
+        || files.iter().any(|f| bios.join(f).is_file())
+    {
+        return None;
+    }
+    let others: Vec<&str> = nibcase_libretro::systems::CORES
+        .iter()
+        .filter(|c| c.systems.contains(&system) && c.name != name)
+        .filter(|c| !nibcase_libretro::systems::core_needs_bios(c.name, system))
+        .map(|c| c.name)
+        .collect();
+    Some(format!(
+        "no {} BIOS in {}: {name} needs one ({}){}",
+        system.label(),
+        bios.display(),
+        files.join(", "),
+        if others.is_empty() {
+            String::new()
+        } else {
+            format!("; {} plays without", others.join(", "))
+        }
+    ))
+}
+
 /// BIOS files may live on either card. An explicit directory always wins. A system that needs
 /// one (`System::bios`: Lynx, PC Engine CD, Disk System) uses the card that has it, and doesn't
 /// start without it.
@@ -881,8 +917,9 @@ fn player(
     // Game & Watch: the unit's photograph scaled smoothly, cut at its hinge or with touch buttons
     // under it (unit.rs); the core's Select / Start hand followed through every press.
     let watch = prefs.system == "GW";
-    // Photographs (Game & Watch) and PlayStation's changing resolutions are scaled smoothly.
-    s.smooth = watch || prefs.system == "PS";
+    // Photographs (Game & Watch) and PlayStation's changing resolutions are scaled smoothly;
+    // the Saturn's too.
+    s.smooth = watch || prefs.system == "PS" || prefs.system == "SATURN";
     let mut keys = unit::Keys::new(&prefs.name);
     let mut card: Option<Vec<bool>> = None;
     // Screen only: the Selects to the core's Zoom when it is zoomed (pressed again to unzoom).
@@ -1474,6 +1511,27 @@ mod tests {
         .unwrap_err()
         .contains("aren't installed"));
         assert!(core_files("PSP").is_some() && core_files("PS").is_none());
+        assert!(core_files("SATURN").is_none());
+        std::fs::remove_dir_all(temp).unwrap();
+    }
+
+    /// YabaSanshiro needs a Saturn BIOS file and says so, naming the core that doesn't; Yabause
+    /// starts without.
+    #[test]
+    fn a_core_that_needs_the_bios_another_plays_without() {
+        let temp = std::env::temp_dir().join(format!("nibcase-saturn-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).unwrap();
+        let sanshiro = Path::new("/usr/lib/libretro/yabasanshiro_libretro.so");
+        let yabause = Path::new("/usr/lib/libretro/yabause_libretro.so");
+        let said = bios_for_core(sanshiro, "SATURN", &temp).unwrap();
+        assert!(said.contains("yabasanshiro needs one"), "{said}");
+        assert!(said.contains("saturn_bios.bin, sega_101.bin, mpr-17933.bin"));
+        assert!(said.ends_with("; yabause plays without"), "{said}");
+        assert!(bios_for_core(yabause, "SATURN", &temp).is_none());
+        assert!(bios_for_core(sanshiro, "PS", &temp).is_none());
+        std::fs::write(temp.join("sega_101.bin"), [1; 16]).unwrap();
+        assert!(bios_for_core(sanshiro, "SATURN", &temp).is_none());
         std::fs::remove_dir_all(temp).unwrap();
     }
 

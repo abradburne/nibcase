@@ -26,6 +26,7 @@ licences.
 | PlayStation | `Roms/PS` | `.chd` `.cue` `.pbp` `.m3u` | PCSX ReARMed | `scph5501.bin` etc., optional |
 | PSP | `Roms/PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP (OpenGL ES) | |
 | Arcade | `Roms/ARCADE` | a set: `.zip` `.7z` (`mslug.zip`) | FinalBurn Neo (**non-commercial licence**) | a board's BIOS set (`neogeo.zip`), where its games need one |
+| Saturn (**not yet measured on the RG DS+**) | `Roms/SATURN` | `.chd` `.cue` `.m3u` | Yabause, or YabaSanshiro (OpenGL ES) | `saturn_bios.bin`, `sega_101.bin` or `mpr-17933.bin`: optional for Yabause, required by YabaSanshiro |
 
 Cartridges may also be a `.zip` holding one game; discs never are.
 [RetroAchievements](docs/retroachievements.md) (Casual) work for SNES, NES, Mega Drive, Game Gear,

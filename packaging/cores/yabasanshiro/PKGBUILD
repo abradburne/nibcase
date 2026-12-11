@@ -1,0 +1,32 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# Sega Saturn, drawn with the GPU. Arch Linux ARM has no package of it. Built for OpenGL ES 3
+# (Panfrost on the RG DS+'s Mali-G52; it asks for a 3.1 context) with its AArch64 SH-2
+# recompiler: the Makefile's odroid-c4 target is exactly that, for the Cortex-A55.
+# GPL-2.0-or-later by its source files and LICENSE. yabause/EULA.txt in the same tree is the
+# author's licence for his own packaged builds (CPack and the Qt installer name it); the
+# libretro build doesn't use it. See README.md.
+pkgname=libretro-yabasanshiro
+pkgver=20261125
+pkgrel=1
+pkgdesc='YabaSanshiro (Sega Saturn) libretro core for nibOS, OpenGL ES 3 with the AArch64 SH-2 recompiler'
+arch=(aarch64)
+url='https://github.com/libretro/yabause/tree/yabasanshiro'
+license=(GPL-2.0-or-later)
+depends=(gcc-libs glibc libglvnd)
+makedepends=(git)
+source=("yabasanshiro::git+https://github.com/libretro/yabause.git#commit=10f50efbbfed745757ce20d34ced7c80f06c68dd")
+sha256sums=('SKIP')
+build() {
+    # The Makefile's own flags (-O3, the Cortex-A55's) alone, not makepkg's generic armv8-a and
+    # hardening ones (-D_GLIBCXX_ASSERTIONS, -fno-omit-frame-pointer): the build that was
+    # measured.
+    unset CFLAGS CXXFLAGS CPPFLAGS
+    # The 68000's tables are generated first, by a program built for this machine.
+    make -C "$srcdir/yabasanshiro/yabause/src/libretro" generate-files platform=odroid-c4
+    make -C "$srcdir/yabasanshiro/yabause/src/libretro" platform=odroid-c4 -j"$(nproc)"
+}
+package() {
+    install -Dm755 "$srcdir/yabasanshiro/yabause/src/libretro/yabasanshiro_libretro.so" \
+        "$pkgdir/usr/lib/libretro/yabasanshiro_libretro.so"
+    install -Dm644 "$srcdir/yabasanshiro/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

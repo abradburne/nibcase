@@ -30,6 +30,28 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 thread_local! { static CONTEXT: Cell<*mut Context> = const { Cell::new(std::ptr::null_mut()) }; }
+/// Sound a core sends from a thread of its own (YabaSanshiro's sound chip runs on one), where
+/// the call's context isn't set: kept here and joined to the frame's at the end of each run.
+/// One core is live at a time ([`ACTIVE`]).
+static OUTSIDE_AUDIO: std::sync::Mutex<Vec<i16>> = std::sync::Mutex::new(Vec::new());
+/// Interleaved stereo samples from a thread that isn't the core's caller. As many as a frame's
+/// own are kept (two seconds at 48 kHz); the rest are dropped, and so is all of it when no core
+/// is live.
+fn outside_audio(samples: &[i16]) -> bool {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return false;
+    }
+    let mut kept = OUTSIDE_AUDIO.lock().unwrap_or_else(|e| e.into_inner());
+    if kept.len().saturating_add(samples.len()) > 384000 {
+        return false;
+    }
+    kept.extend_from_slice(samples);
+    true
+}
+/// Whether this thread is the one calling into the core (its callbacks have the context).
+fn in_call() -> bool {
+    CONTEXT.with(|c| !c.get().is_null())
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct OptionDef {
@@ -676,6 +698,18 @@ impl Core {
             return Err("a game is already loaded".into());
         }
         let mut actual_path = path.to_owned();
+        // A core that doesn't read playlists would start with an empty drive (YabaSanshiro
+        // does, without a word): say so rather than load it.
+        if path
+            .extension()
+            .is_some_and(|s| s.eq_ignore_ascii_case("m3u"))
+            && !self.info.extensions.iter().any(|e| e == "m3u")
+        {
+            return Err(format!(
+                "{} doesn't play an .m3u playlist: play a disc's own file, or choose another core",
+                self.info.name
+            ));
+        }
         let zipped = path
             .extension()
             .is_some_and(|s| s.eq_ignore_ascii_case("zip"));
@@ -870,6 +904,10 @@ impl Core {
         self.ctx.frames += 1;
         self.check_error()?;
         self.validate_av()?;
+        // What the core's own threads sent since the last run.
+        let mut outside = OUTSIDE_AUDIO.lock().unwrap_or_else(|e| e.into_inner());
+        self.ctx.audio.append(&mut outside);
+        drop(outside);
         Ok(std::mem::take(&mut self.ctx.audio))
     }
 
@@ -1017,6 +1055,10 @@ impl Drop for Core {
         });
         // The core's context goes after the core is done with it.
         self.ctx.gl = None;
+        OUTSIDE_AUDIO
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         if let Some(path) = self.extracted.take() {
             let _ = std::fs::remove_dir_all(path);
         }
@@ -1111,6 +1153,10 @@ pub(crate) unsafe extern "C" fn hw_proc_address(
 }
 
 unsafe extern "C" fn audio_sample(left: i16, right: i16) {
+    if !in_call() {
+        outside_audio(&[left, right]);
+        return;
+    }
     callback((), |c| {
         if c.audio.len() < 2 * 192000 {
             c.audio.extend([left, right]);
@@ -1118,6 +1164,14 @@ unsafe extern "C" fn audio_sample(left: i16, right: i16) {
     });
 }
 unsafe extern "C" fn audio_batch(data: *const i16, frames: usize) -> usize {
+    if !in_call() {
+        if data.is_null() || frames > 192000 {
+            return 0;
+        }
+        // SAFETY: libretro supplies interleaved stereo samples valid for this callback.
+        let samples = unsafe { std::slice::from_raw_parts(data, frames * 2) };
+        return if outside_audio(samples) { frames } else { 0 };
+    }
     callback(0, |c| {
         if data.is_null() || frames > 192000 || c.audio.len().saturating_add(frames * 2) > 384000 {
             return 0;

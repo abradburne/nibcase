@@ -31,11 +31,12 @@ game; disc systems never do.
 | PlayStation | `PS` | `.chd` `.cue` (+ tracks) `.pbp` `.m3u` | PCSX ReARMed | GPL-2.0 | `libretro-pcsx-rearmed-nibos`, pinned c881679 |
 | PSP | `PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP | GPL-2.0-or-later | `libretro-ppsspp-nibos`, release v1.20.4 |
 | Arcade | `ARCADE` | a set: `.zip` `.7z` | FinalBurn Neo | **Non-commercial** (FB Neo licence) | `libretro-fbneo`, pinned d15071a |
+| Saturn | `SATURN` | `.chd` `.cue` (+ its tracks) `.m3u` | Yabause or YabaSanshiro: **candidates, not yet measured on the RG DS+** | GPL-2.0-or-later, both (YabaSanshiro's tree also holds an EULA file: its notes) | `libretro-yabause` (Arch Linux ARM); `libretro-yabasanshiro`, pinned 10f50ef |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-yabause`, `nibcase-yabasanshiro`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -80,6 +81,9 @@ card (`/mnt/roms/BIOS` or the second card's); nibcase uses the card that has the
 | `scph7001.bin` | PlayStation | No | `1e68c231d0896b7eadcad1d7d8e76129` | |
 | `scph101.bin` | PlayStation | No | `6e3735ff4c7dc899ee98981385f6f3d0` | |
 | `PSXONPSP660.bin` | PlayStation | No | `c53ca5908936d412331790f4426c6c33` | |
+| `saturn_bios.bin` | Saturn | Yabause: no (recommended). YabaSanshiro: yes, one of these three | `af5828fdff51384f99b3c4926be27762` | The name and checksum libretro's Yabause and YabaSanshiro pages give; both cores look for it first, and take a BIOS of any region under it. |
+| `sega_101.bin` | Saturn | the same | `85ec9ca47d8f6807718151cbcca8b964` | Japanese BIOS; the name and checksum of libretro's Beetle Saturn page. Both cores look for it second. |
+| `mpr-17933.bin` | Saturn | the same | `3240872c70984b6cbfda1586cab68dbe` | US and European BIOS; Beetle Saturn's page. Both cores look for it third. |
 
 A system whose BIOS is required doesn't start without it, and says which file is missing and
 where it looked. Checksums are libretro's documentation's (the Handy, Beetle PCE Fast and PCSX
@@ -201,6 +205,49 @@ different conversion of a unit is drawn whole, never cut wrongly.
 - **Hidden options** (`HIDDEN_OPTIONS`): networking (ad hoc play needs a server and addresses
   nibcase can't set up), the backend and cheats (RetroAchievements refuses a game with cheats on).
   41 of the core's 76 options are shown.
+
+### Saturn
+
+**Not yet measured on the RG DS+, and it may not stay**: the Saturn is the hardest system here
+for four Cortex-A55 cores. Two cores are registered so that they can be measured in the player;
+[validation](validation.md) has what ran in the build machine and the checks still to make on
+the device.
+
+- **Discs:** `.chd`, `.cue` with its tracks; never zipped. An `.m3u` listing a game's discs is
+  read by Yabause only (it gets the Disc row); YabaSanshiro reads no playlists, and nibcase
+  refuses one for it rather than let it start with an empty drive. A Saturn game's discs each
+  start by themselves, so playing a disc's own file loses nothing but the Disc row. A `.chd`
+  of a disc with a single track didn't load in either core in the build machine (a homebrew
+  disc; with an audio track after it, it did): keep such a disc as `.cue`.
+- **Yabause** (Arch Linux ARM's `libretro-yabause`, 0.9.15): draws in software and interprets
+  the Saturn's two SH-2s. It needs no BIOS: without one its emulated BIOS plays, less
+  compatibly, and the menu says which file to add. Listed first, so it is what plays by default
+  until the device says otherwise.
+- **YabaSanshiro** (`libretro-yabasanshiro`, pinned 10f50ef, 3.4.2): draws with the GPU (it asks
+  for an OpenGL ES 3.1 context with depth and stencil, which nibcase makes as it does PPSSPP's)
+  and recompiles the SH-2s for AArch64. **It needs a BIOS file**: one of the three in the table
+  above, or nibcase says which to add and that Yabause plays without. Its sound comes from a
+  thread of its own; nibcase joins it to the frame's.
+- **Licences:** both GPL-2.0-or-later by their source files. YabaSanshiro's tree also holds
+  `yabause/EULA.txt`, its author's end-user licence for his own packaged builds (it forbids
+  changing and redistributing them); the libretro build doesn't refer to it. Whoever
+  distributes the core should read both.
+- **No save states and no resume, with either core.** Both say their states are good for one
+  session only (libretro's single-session quirk), so nibcase keeps none: no state can be saved
+  and quitting doesn't leave a resume point. A game's progress is the Saturn's own backup
+  memory: Yabause keeps it as `<game>.srm` in the game's saves folder, YabaSanshiro as
+  `yabasanshiro/backup.bin` there (8 MiB).
+- **Screen:** fitted at the television's 4:3 and smoothly scaled by default, as the
+  PlayStation's is, since games change resolution (320 or 352 across, 224 or 240 lines, 640 or
+  704 x 448 or 480 interlaced) and their pixels aren't square.
+- **Controller:** the Saturn pad on the DS+ as the Mega Drive's is, with the two shoulder
+  buttons it adds: A, B, C on Y, B, A (left, bottom, right: the row under the thumb); X, Y, Z
+  on X, L, R; the pad's L and R on L2 and R2; Start on Start. The cores' own layouts put C and Z
+  on the shoulders, each core the other way round.
+- **Core options left as they are.** None has a handheld default yet: those are measured on the
+  device. Two to try there are YabaSanshiro's Auto-frameskip (on by default: in the build
+  machine it made the core wait out each frame itself, 16.7 ms a frame whatever the game cost)
+  and Yabause's Number of Threads (4 by default, the DS+'s core count).
 
 ## What every system shares
 
