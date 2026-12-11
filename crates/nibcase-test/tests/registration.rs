@@ -106,6 +106,7 @@ fn generate_validate_update_and_remove_only_owned_descriptions() {
         ("fake08", "PICO8"),
         ("tic80", "TIC80"),
         ("wasm4", "WASM4"),
+        ("ardens", "ARDUBOY"),
     ] {
         let core_library = cores.join(format!("{name}_libretro.so"));
         std::fs::copy(&library, &core_library).unwrap();

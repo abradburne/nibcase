@@ -31,6 +31,14 @@
     its own default (libretro's audio callback) being silence in nibcase.
   - A cart's disk (1,024 bytes) is its battery save; save states and the resume point work.
   - Not yet run on the RG DS+, and no RetroAchievements yet (nibkit, as TIC-80).
+- **Arduboy games** (`.hex` and `.arduboy`, `Roms/ARDUBOY`), through Ardens (`nibcase-ardens`,
+  MIT), built pinned at its release v0.25.15 with one patch (`packaging/cores/ardens/`).
+  - 128 x 64, eight times its size: 1024 x 512, the panel's width. FX games play.
+  - The EEPROM is the battery save (1 KiB): the core gave the whole 16 MiB FX chip with it, so
+    the package's patch makes it the EEPROM alone. Save states work, at 17 MB each.
+  - Arduous (GPL-3.0), the other core tried, plays `.hex` alone and is not offered.
+  - Not yet run on the RG DS+, and no RetroAchievements yet (nibkit, as TIC-80; an `.arduboy`
+    can't be hashed there at all yet).
 
 ## 0.3.2
 

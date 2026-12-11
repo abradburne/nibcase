@@ -21,6 +21,7 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | PICO-8 | no | not a console the service has: rcheevos 12.4 has no id for it (`RC_CONSOLE_PICO`, 68, is Sega's Pico) and no hash rule for `.p8` or `.p8.png` |
 | TIC-80 | not yet | no session can start: nib-cheevos doesn't name the console yet. rcheevos' side and the core's memory were read ([below](#the-fantasy-consoles-and-the-arduboy)) |
 | WASM-4 | not yet | the same: nib-cheevos doesn't name the console yet |
+| Arduboy | not yet | the same; and an `.arduboy` package can't be hashed by nib-cheevos as it is built (no zip hashing) |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
 DSlot description leaves it out. The memory and hashing are rcheevos' for every system, so the
@@ -136,4 +137,15 @@ nothing up. That list is nibkit's to change.
   cart's linear memory) and the 1,024-byte disk as save RAM. `rc_libretro.c` rules out no
   option. Needed in nibkit: `cart("WASM4", 72, "WASM-4", &["wasm"])`. Then one cart with a
   set, played to its placard on the device.
+- **Arduboy**: `RC_CONSOLE_ARDUBOY` (71). A `.hex` is hashed as text (`rc_hash_text`: the MD5
+  of the file with its line endings normalised). An `.arduboy` is hashed as a zip
+  (`rc_hash_arduboy` hands it to `rc_hash_arduboyfx`, part of rcheevos' zip code), and **nib-cheevos is built with
+  `RC_HASH_NO_ZIP`** (its `build.rs` leaves `hash_zip.c` out), so an `.arduboy` gets no hash
+  there. rcheevos maps the registers ($000-$0FF) and RAM ($100-$AFF) from system RAM and the
+  EEPROM ($B00-$EFF) from save RAM; Ardens gives system RAM of 2,816 bytes (the AVR's data
+  space: 256 bytes of registers, then 2,560 of RAM), and, with the package's patch, the
+  1,024-byte EEPROM itself as save RAM (before it, a copy that went stale). `rc_libretro.c`
+  rules out no option. Needed in nibkit: `cart("ARDUBOY", 71, "Arduboy", &["hex",
+  "arduboy"])`, and zip hashing for `.arduboy`. Then one game with a set, played to its
+  placard on the device.
 

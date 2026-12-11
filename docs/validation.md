@@ -23,6 +23,7 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | PICO-8 (FAKE-08) | eight free carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, a long game |
 | TIC-80 | TIC-80's own demo carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, the stick as the mouse, a placard (needs nibkit) |
 | WASM-4 | eight carts from WASM-4's own archive, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, a placard (needs nibkit) |
+| Arduboy (Ardens) | six free games from Ardens' own tests, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, how long a 17 MB state takes to write, a placard (needs nibkit) |
 
 ## The first SNES release, 2026-10-20
 
@@ -645,4 +646,35 @@ frame's cost is given.
 - **Checks:** `make check` passes (`wasm4_carts`, `registration.rs`).
 - **Not checked:** anything on the device; sound by ear; a cart that saves to disk, across two
   runs; mouse carts (not playable).
+
+## Arduboy / Ardens (2026-12-11)
+
+Built and run in the aarch64 build machine only: **nothing here was run on the RG DS+**, and no
+frame's cost is given.
+
+- **Cores:** Ardens v0.25.15 (5653e15; reports `Ardens v0.25.15`, 60 Hz, 50,000 Hz sound,
+  128 x 64), built from `packaging/cores/ardens/PKGBUILD` with its patch (CMake and Ninja,
+  `-DARDENS_LIBRETRO=ON`, `-mcpu=cortex-a55`). Arduous 831b83e (GPL-3.0, with simavr) was built
+  beside it to compare. Neither is in Arch Linux ARM's repositories.
+- **Games** (the ones Ardens' own repository carries for its tests and benchmarks, by its
+  author, Peter Brown, as their packages say: Ardens is MIT; `racing_game.hex` names no author;
+  none committed): ArduChess, ArduGolf and the racing game (`.hex`); Return of the Ardu,
+  Dazzle Dash and ArduGolf FX (`.arduboy`, the last two with FX data).
+- **Played** (`nibcase-test --bench <core> <game> --frames 900 --press ...`, frames looked at):
+  all six run in Ardens and take input, and each passes `--state-check` (`video and audio
+  continuation match`). Return of the Ardu shows its greys. One line, ArduChess:
+  `core=Ardens version=v0.25.15 frames=900 fps=60.00000 size=128x64 video=d0aadd730231b321
+  audio=282cbef8c551e785`. The patched core gives the same pictures as the unpatched one.
+- **Arduous:** the three `.hex` games run and pass `--state-check`, the pictures the same to
+  look at; the three `.arduboy` packages don't load.
+- **In the player** (headless): ArduGolf for 600 frames exits 0, and on SIGTERM exits 0; the
+  buttons are the core's (`A=A B=B`); the saves folder holds `ardugolf.srm`, 1,024 bytes, and
+  `ardugolf.auto.state`, 16,875,916 bytes (the core logs `Calculated serialize size:
+  16870169`). With the unpatched core the `.srm` was 16,778,240 bytes. Dazzle Dash
+  (`.arduboy`) the same way: exits 0 both times.
+- **The core's own save file:** with buttons pressed in `nibcase-test`, ArduGolf and ArduGolf FX
+  log `Saved to .../ardens_<hash>.save`; a second run that loads it wasn't made.
+- **Checks:** `make check` passes (`arduboy_games`, `registration.rs`).
+- **Not checked:** anything on the device; sound by ear; a save across two runs; how long the
+  17 MB resume state takes to write to a card.
 

@@ -33,12 +33,13 @@ game; disc systems never do.
 | PICO-8 | `PICO8` | `.p8.png` `.p8` | FAKE-08 | MIT | `libretro-fake08`, pinned 814991a, two patches |
 | TIC-80 | `TIC80` | `.tic` | TIC-80 | MIT | `libretro-tic80`, pinned v1.4.1 (b3dbd59), one patch |
 | WASM-4 | `WASM4` | `.wasm` | WASM-4 (with wasm3) | ISC; wasm3 MIT | `libretro-wasm4`, pinned a79314d |
+| Arduboy | `ARDUBOY` | `.hex` `.arduboy` | Ardens | MIT | `libretro-ardens`, pinned v0.25.15 (5653e15), one patch |
 | Arcade | `ARCADE` | a set: `.zip` `.7z` | FinalBurn Neo | **Non-commercial** (FB Neo licence) | `libretro-fbneo`, pinned d15071a |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-fake08`, `nibcase-tic80`, `nibcase-wasm4`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-fake08`, `nibcase-tic80`, `nibcase-wasm4`, `nibcase-ardens`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -51,7 +52,8 @@ listed is free (GPL-2.0, GPL-3.0, MIT or Zlib) and may be distributed with the u
 (the core's source for the GPL ones).
 
 **`.chd` and `.cue`** belong to PC Engine CD, Mega-CD and PlayStation, and `.chd` and `.pbp` to
-the PSP too: the folder decides which. A Pico cart is a Mega Drive dump, known by its folder too.
+the PSP too: the folder decides which. A Pico cart is a Mega Drive dump, known by its folder too. An `.arduboy` is a zip itself, which the core opens (nibcase unpacks
+only `.zip`).
 A PICO-8 picture cart has two extensions, `.p8.png`, and is known by both together: no other
 `.png` is a game.
 
@@ -289,6 +291,30 @@ native runtime, with wasm3 to run the carts.
   a load; the sound differs until the game's next note).
 - **Mouse carts** aren't playable yet: the core reads libretro's pointer, as a finger on the
   bottom panel could be once the player passes touches to a core.
+- **RetroAchievements:** not yet ([retroachievements.md](retroachievements.md)).
+
+### Arduboy
+
+Real hardware, the size of a credit card: an 8-bit ATmega32U4, a 128 x 64 one-bit OLED, six
+buttons. No BIOS. Played by Ardens, which simulates the Arduboy FX too.
+
+- **Games:** `.hex` (the program, Intel HEX; may be zipped) and `.arduboy` (a zip the core
+  opens itself: the program, its FX data, its save, its details). FX games play.
+- **Picture:** 128 x 64, eight times its size by whole steps: 1024 x 512, the panel's full
+  width, square pixels: the defaults. The core blends the OLED's frames, so a game that
+  flickers pixels for greys shows greys.
+- **Controls:** the D-pad, A and B, the Arduboy's own.
+- **Saves:** the EEPROM (1 KiB) as battery memory, `<game>.srm`; the core also writes the EEPROM
+  and an FX game's save data to `ardens_<the game's hash>.save` in the game's saves folder when
+  the game has written either. Save states and the resume point work. **A state is 17 MB**: the
+  core puts the whole 16 MiB FX flash chip in it, for a plain `.hex` too.
+- **The patch** (`0001-libretro-save-ram-is-the-eeprom.patch`): the core gave the frontend, as
+  save memory, a copy of the EEPROM followed by the whole FX chip (16 MiB), made anew each time
+  it was asked. nibcase asks while a game runs and keeps that memory as `.srm`: 16 MiB a game.
+  It is now the EEPROM itself, which is also what RetroAchievements maps there.
+- **Why Ardens:** it and Arduous both built and played the three `.hex` games tried the same.
+  Ardens (MIT) also plays `.arduboy` packages and FX games, shows greys and keeps saves;
+  Arduous (GPL-3.0) loaded no `.arduboy`. Arduous isn't registered.
 - **RetroAchievements:** not yet ([retroachievements.md](retroachievements.md)).
 
 ## What every system shares
