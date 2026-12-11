@@ -91,6 +91,19 @@ pub enum System {
     /// orders; the core tells them apart by the first four bytes). No BIOS. The core draws with
     /// the GPU (OpenGL ES 3).
     N64,
+    /// PICO-8 carts, played by a reimplementation (FAKE-08; Lexaloffle's own PICO-8 is not
+    /// used): `.p8` text carts and `.p8.png` carts, a PNG picture of the cartridge with the
+    /// game hidden in its pixels ([`is_p8_png`]). Its folder is `PICO8`; `PICO` is Sega's.
+    Pico8,
+    /// TIC-80, the fantasy computer, by its own libretro core: `.tic` carts. Its folder is
+    /// `TIC80`.
+    Tic80,
+    /// WASM-4, the WebAssembly fantasy console, by its own libretro core: `.wasm` carts. Its
+    /// folder is `WASM4`.
+    Wasm4,
+    /// The Arduboy, by Ardens: `.hex` programs and `.arduboy` packages (a zip the core opens
+    /// itself: the program, its FX data, its details). Its folder is `ARDUBOY`.
+    Arduboy,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -228,6 +241,28 @@ pub const CORES: &[CoreSpec] = &[
         name: "mupen64plus_next",
         systems: &[System::N64],
     },
+    // PICO-8, by FAKE-08. retro8, the other reimplementation with a libretro core, ran two of
+    // the eight carts tried as they should be and isn't registered (docs/validation.md).
+    CoreSpec {
+        name: "fake08",
+        systems: &[System::Pico8],
+    },
+    // TIC-80's own core.
+    CoreSpec {
+        name: "tic80",
+        systems: &[System::Tic80],
+    },
+    // WASM-4's own native runtime, with wasm3.
+    CoreSpec {
+        name: "wasm4",
+        systems: &[System::Wasm4],
+    },
+    // The Arduboy, by Ardens (MIT), which plays `.arduboy` packages and FX games too; Arduous
+    // (GPL-3.0) plays `.hex` alone and isn't registered (docs/validation.md).
+    CoreSpec {
+        name: "ardens",
+        systems: &[System::Arduboy],
+    },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
 /// and so does the player without `--core` ([`System::default_core`]). 100; PicoDrive 90, below
@@ -305,6 +340,12 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
             ("mupen64plus-EnableLegacyBlending", "False"),
         ],
     ),
+    // A TIC-80 cart that uses the mouse gets the stick as one (R2 and L2 its buttons, L to
+    // slow it): the core's own default is a real mouse, which a handheld hasn't.
+    ("tic80", &[("tic80_pointer_device", "left_analog")]),
+    // WASM-4's sound through the frames (libretro's batch of samples). The core's default is
+    // libretro's audio callback, which nibcase doesn't offer a core: it played silent.
+    ("wasm4", &[("wasm4_audio_type", "normal")]),
 ];
 
 /// Core options never shown, in the player's menu or DSlot's, by core: keys, or the start of
@@ -378,6 +419,8 @@ pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
             "mupen64plus-ThreadedRenderer",
         ],
     ),
+    // WASM-4's Audio type, whose other choice (libretro's audio callback) is silence here.
+    ("wasm4", &["wasm4_audio_type"]),
 ];
 
 /// Whether a core's option is never shown ([`HIDDEN_OPTIONS`]).
@@ -443,7 +486,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 37] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -477,6 +520,10 @@ impl System {
         Self::Dreamcast,
         Self::Saturn,
         Self::N64,
+        Self::Pico8,
+        Self::Tic80,
+        Self::Wasm4,
+        Self::Arduboy,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -517,6 +564,10 @@ impl System {
             Self::Dreamcast => "DREAMCAST",
             Self::Saturn => "SATURN",
             Self::N64 => "N64",
+            Self::Pico8 => "PICO8",
+            Self::Tic80 => "TIC80",
+            Self::Wasm4 => "WASM4",
+            Self::Arduboy => "ARDUBOY",
         }
     }
     pub fn label(self) -> &'static str {
@@ -554,6 +605,10 @@ impl System {
             Self::Dreamcast => "Dreamcast",
             Self::Saturn => "Saturn",
             Self::N64 => "Nintendo 64",
+            Self::Pico8 => "PICO-8",
+            Self::Tic80 => "TIC-80",
+            Self::Wasm4 => "WASM-4",
+            Self::Arduboy => "Arduboy",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -604,6 +659,12 @@ impl System {
             // .chd and .cue are the other disc systems' too: the folder decides.
             Self::Saturn => &["m3u", "chd", "cue"],
             Self::N64 => &["z64", "n64", "v64"],
+            // And `.p8.png`, which only its two extensions together name ([`is_p8_png`]): a
+            // `.png` alone is a picture.
+            Self::Pico8 => &["p8"],
+            Self::Tic80 => &["tic"],
+            Self::Wasm4 => &["wasm"],
+            Self::Arduboy => &["hex", "arduboy"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -758,10 +819,16 @@ impl System {
         }
     }
     pub fn takes(self, path: &Path) -> bool {
+        if is_p8_png(path) {
+            return self == Self::Pico8;
+        }
         path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
             // Discs aren't played from inside a zip. Nor are Atari 2600 carts: Stella knows a
             // cart by its file name's ending, and refuses one handed over under the zip's.
-            (e.eq_ignore_ascii_case("zip") && !self.discs() && self != Self::Atari2600)
+            // Nor is an Arduboy `.hex`, which Ardens knows by the name it is given.
+            (e.eq_ignore_ascii_case("zip")
+                && !self.discs()
+                && !matches!(self, Self::Atari2600 | Self::Arduboy))
                 || (e.eq_ignore_ascii_case("7z") && self.sets())
                 || self.extensions().iter().any(|x| e.eq_ignore_ascii_case(x))
         })
@@ -783,6 +850,9 @@ impl System {
         } else {
             path.to_owned()
         };
+        if is_p8_png(&inner) {
+            return Some(Self::Pico8);
+        }
         let ext = inner.extension()?.to_str()?;
         Self::ALL
             .into_iter()
@@ -810,6 +880,45 @@ impl System {
 pub fn core_needs_bios(core: &str, system: System) -> bool {
     system == System::Saturn && core == "yabasanshiro"
 }
+/// Whether `path` is a PICO-8 cart saved as a picture, `<name>.p8.png`: the cartridge's label as
+/// a PNG, with the game in the low bits of its pixels. Its extension alone says `png`, so both
+/// are asked for; any case.
+pub fn is_p8_png(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.len() > 7 && n.to_ascii_lowercase().ends_with(".p8.png"))
+}
+
+/// A game's name, as its saves folder, settings and DSlot know it: its file's without the
+/// extension; without the game's own extension under a zip's (`Moon Bay.sfc.zip` is `Moon Bay`);
+/// and without both of a PICO-8 picture cart's (`Moon Bay.p8.png` is `Moon Bay`, as
+/// `Moon Bay.p8` is).
+pub fn game_name(path: &Path) -> String {
+    let mut name = path
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let zipped = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("zip"));
+    if is_p8_png(path) {
+        name.truncate(name.len() - ".p8".len());
+    } else if zipped {
+        if is_p8_png(Path::new(&name)) {
+            name.truncate(name.len() - ".p8.png".len());
+        } else if let Some((base, ext)) = name.rsplit_once('.') {
+            if System::ALL
+                .into_iter()
+                .any(|s| s.extensions().iter().any(|e| ext.eq_ignore_ascii_case(e)))
+            {
+                name = base.to_owned();
+            }
+        }
+    }
+    name
+}
+
 /// Core option defaults a game's own bytes call for, as (key, value), below anything the player
 /// set. A WonderSwan game says in its footer whether it is played holding the console upright:
 /// bit 0 of the byte 4 from the end (WSdev wiki, "ROM header"). Upright games are shown upright,
@@ -992,6 +1101,150 @@ mod tests {
             .map(System::id)
             .collect();
         assert_eq!(earning, ["SFC", "FC", "MD", "GG", "LYNX", "PS", "PSP"]);
+    }
+    /// A PICO-8 cart is a `.p8`, or a picture named `.p8.png`: a `.png` alone is never a game.
+    #[test]
+    fn pico8_carts_and_their_names() {
+        for name in [
+            "Coast.p8",
+            "Coast.P8",
+            "Coast.p8.png",
+            "Coast.P8.PNG",
+            "Coast.p8.zip",
+            "Coast.p8.png.zip",
+            "/Roms/PICO8/Coast.p8.png",
+            "/Roms/PICO8/Coast.zip",
+        ] {
+            assert_eq!(
+                System::from_rom(Path::new(name)),
+                Some(System::Pico8),
+                "{name}"
+            );
+            assert!(System::Pico8.takes(Path::new(name)), "{name}");
+            assert_eq!(game_name(Path::new(name)), "Coast", "{name}");
+        }
+        assert_eq!(System::from_id("PICO8"), Some(System::Pico8));
+        // Sega's Pico keeps its folder, and a picture is no game anywhere.
+        assert_eq!(System::from_id("PICO"), Some(System::Pico));
+        assert_eq!(System::from_rom(Path::new("Coast.png")), None);
+        assert_eq!(System::from_rom(Path::new(".p8.png")), None);
+        for picture in ["Coast.png", "/Roms/PICO8/Imgs/Coast.png", ".p8.png"] {
+            assert!(!System::Pico8.takes(Path::new(picture)), "{picture}");
+        }
+        assert!(!System::Nes.takes(Path::new("Coast.p8.png")));
+        assert_eq!(game_name(Path::new("Coast.v2.p8.png")), "Coast.v2");
+        assert_eq!(game_name(Path::new("Moon Bay.sfc.zip")), "Moon Bay");
+        assert_eq!(game_name(Path::new("Moon Bay.zip")), "Moon Bay");
+        assert_eq!(System::Pico8.default_core(), "fake08");
+        assert_eq!(
+            System::of_core(Path::new("fake08_libretro.so")),
+            [System::Pico8]
+        );
+        assert!(!System::Pico8.achievements() && System::Pico8.bios().is_none());
+    }
+    /// TIC-80: `.tic` carts, zipped or not; the stick is the mouse of carts that use one.
+    #[test]
+    fn tic80_carts() {
+        for name in [
+            "Quest.tic",
+            "Quest.TIC",
+            "Quest.tic.zip",
+            "/Roms/TIC80/Quest.tic",
+        ] {
+            assert_eq!(
+                System::from_rom(Path::new(name)),
+                Some(System::Tic80),
+                "{name}"
+            );
+        }
+        for name in ["Quest.p8", "Quest.png"] {
+            assert_ne!(
+                System::from_rom(Path::new(name)),
+                Some(System::Tic80),
+                "{name}"
+            );
+        }
+        assert_eq!(System::from_id("TIC80"), Some(System::Tic80));
+        assert_eq!(System::Tic80.default_core(), "tic80");
+        assert_eq!(
+            System::of_core(Path::new("tic80_libretro.so")),
+            [System::Tic80]
+        );
+        assert!(!System::Tic80.achievements() && System::Tic80.bios().is_none());
+        assert_eq!(
+            handheld_default("tic80", "tic80_pointer_device"),
+            Some("left_analog")
+        );
+    }
+    /// WASM-4: `.wasm` carts, zipped or not; sound through the frames, the only way nibcase
+    /// takes it.
+    #[test]
+    fn wasm4_carts() {
+        for name in [
+            "Antcopter.wasm",
+            "Antcopter.WASM",
+            "Antcopter.wasm.zip",
+            "/Roms/WASM4/2048.wasm",
+        ] {
+            assert_eq!(
+                System::from_rom(Path::new(name)),
+                Some(System::Wasm4),
+                "{name}"
+            );
+        }
+        for name in ["Antcopter.tic", "Antcopter.wat"] {
+            assert_ne!(
+                System::from_rom(Path::new(name)),
+                Some(System::Wasm4),
+                "{name}"
+            );
+        }
+        assert_eq!(System::from_id("WASM4"), Some(System::Wasm4));
+        assert_eq!(System::Wasm4.default_core(), "wasm4");
+        assert_eq!(
+            System::of_core(Path::new("wasm4_libretro.so")),
+            [System::Wasm4]
+        );
+        assert!(!System::Wasm4.achievements() && System::Wasm4.bios().is_none());
+        assert_eq!(
+            handheld_default("wasm4", "wasm4_audio_type"),
+            Some("normal")
+        );
+        assert!(hidden_option("wasm4", "wasm4_audio_type"));
+        assert!(!hidden_option("wasm4", "wasm4_touchscreen_hold_frames"));
+    }
+    /// The Arduboy: `.hex` programs and `.arduboy` packages; no zips (the core refuses them).
+    #[test]
+    fn arduboy_games() {
+        for name in [
+            "ArduChess.hex",
+            "ArduChess.HEX",
+            "Dazzle Dash.arduboy",
+            "/Roms/ARDUBOY/ArduGolf.arduboy",
+        ] {
+            assert_eq!(
+                System::from_rom(Path::new(name)),
+                Some(System::Arduboy),
+                "{name}"
+            );
+        }
+        for name in ["ArduChess.bin", "ArduChess.elf"] {
+            assert_ne!(
+                System::from_rom(Path::new(name)),
+                Some(System::Arduboy),
+                "{name}"
+            );
+        }
+        assert_eq!(System::from_id("ARDUBOY"), Some(System::Arduboy));
+        assert_eq!(System::Arduboy.default_core(), "ardens");
+        assert_eq!(
+            System::of_core(Path::new("ardens_libretro.so")),
+            [System::Arduboy]
+        );
+        assert!(!System::Arduboy.takes(Path::new("/Roms/ARDUBOY/ArduChess.zip")));
+        assert!(!System::Arduboy.takes(Path::new("/Roms/ARDUBOY/ArduChess.hex.zip")));
+        assert!(System::Arduboy.takes(Path::new("/Roms/ARDUBOY/ArduChess.hex")));
+        assert!(!System::Arduboy.achievements() && System::Arduboy.bios().is_none());
     }
     #[test]
     fn colecovision_intellivision_and_vectrex() {

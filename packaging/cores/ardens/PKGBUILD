@@ -1,0 +1,38 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# Ardens, the Arduboy (and Arduboy FX) simulator, as its libretro core (MIT; miniz and fmt, both
+# MIT, built in).
+#   0001  the save memory a frontend sees is the EEPROM itself (1 KiB), not a copy of it
+#         followed by the 16 MiB FX flash chip, made anew every time the frontend asked: every
+#         game's battery file was 16 MiB. The core still keeps the FX save data, and the EEPROM,
+#         in its own file in the game's saves folder.
+pkgname=libretro-ardens
+pkgver=0.25.15
+pkgrel=1
+pkgdesc='Ardens (Arduboy) libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/tiberiusbrown/Ardens'
+license=(MIT)
+depends=(gcc-libs)
+makedepends=(git cmake ninja)
+# Tag v0.25.15 (the build reads its version from the tag).
+source=("ardens::git+https://github.com/tiberiusbrown/Ardens.git#commit=5653e15d75e61ce748699bd8f3283deac52c829f"
+        0001-libretro-save-ram-is-the-eeprom.patch)
+sha256sums=('SKIP'
+            '2959c7e18af0ef8fdb4b5036a9c5455025bf51d8eba47e98160823d785efc06c')
+prepare() {
+    cd "$srcdir/ardens"
+    # At the commits Ardens records; SDL and benchmark are the desktop program's.
+    git submodule update --init -- deps/miniz deps/fmt
+    patch -Np1 -i "$srcdir/0001-libretro-save-ram-is-the-eeprom.patch"
+}
+build() {
+    cmake -S "$srcdir/ardens" -B "$srcdir/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_FLAGS='-mcpu=cortex-a55' -DCMAKE_CXX_FLAGS='-mcpu=cortex-a55' \
+        -DARDENS_LIBRETRO=ON
+    cmake --build "$srcdir/build" --target ardens_libretro
+}
+package() {
+    install -Dm755 "$(find "$srcdir/build" -name ardens_libretro.so | head -n1)" "$pkgdir/usr/lib/libretro/ardens_libretro.so"
+    install -Dm644 "$srcdir/ardens/LICENSE.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.txt"
+}

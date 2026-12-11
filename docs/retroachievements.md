@@ -24,6 +24,10 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | ColecoVision, Intellivision, Vectrex | not yet | no session can start: nib-cheevos 0.4.1 doesn't know these folders (below) |
 | SuperGrafx, PC-FX, Neo Geo CD | not yet | nib-cheevos has no console for their folders yet, and no game with a set to hand: see below |
 | Saturn | not yet | nibkit's nib-cheevos has no `SATURN` console yet (see "The Saturn" below); then a game with a set, through Yabause |
+| PICO-8 | no | not a console the service has: rcheevos 12.4 has no id for it (`RC_CONSOLE_PICO`, 68, is Sega's Pico) and no hash rule for `.p8` or `.p8.png` |
+| TIC-80 | not yet | no session can start: nib-cheevos doesn't name the console yet. rcheevos' side and the core's memory were read ([below](#the-fantasy-consoles-and-the-arduboy)) |
+| WASM-4 | not yet | the same: nib-cheevos doesn't name the console yet |
+| Arduboy | not yet | the same; and an `.arduboy` package can't be hashed by nib-cheevos as it is built (no zip hashing) |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
 DSlot description leaves it out. The memory and hashing are rcheevos' for every system, so the
@@ -302,3 +306,40 @@ What was checked, in an aarch64 VM with free test programs (`nibcase-test`, no s
 To do once nib-cheevos knows the console: play an owned game with a set through DSlot (signed
 in, `NIBCASE_DEBUG=cheevos`), see the placard and one unlock, then add `System::N64` to
 `System::achievements`.
+
+## The fantasy consoles and the Arduboy
+
+None earns yet, and none is in `System::achievements`. What was checked (2026-12-11; rcheevos
+12.4 as nibkit vendors it), by reading rcheevos and each core's source: no session could be
+started to see `rc_libretro` map the memory, because nib-cheevos' `hash::CONSOLES` has no entry
+for these folders, so `hash::console_id` gives nibcase no console and DSlot's shelf looks
+nothing up. That list is nibkit's to change.
+
+- **PICO-8** is not a console the service has: rcheevos has no id for it (`RC_CONSOLE_PICO`,
+  68, is Sega's Pico) and no hash rule for `.p8` or `.p8.png`. Nothing to do.
+- **TIC-80**: `RC_CONSOLE_TIC80` (65). A cart's hash is the MD5 of its whole file (`.tic`).
+  rcheevos maps 96 KiB at $000000-$017FFF, all of it read from libretro's system RAM (the 1 KiB
+  of persistent memory at $014004 too); the core gives system RAM of 96 KiB (`tic->ram->data`,
+  `TIC_RAM_SIZE`: 16 KiB of video RAM and 80 KiB), which is that layout, and the persistent
+  memory again as save RAM. `rc_libretro.c` rules out no option of the core. Needed in nibkit:
+  `cart("TIC80", 65, "TIC-80", &["tic"])`. Then, on the device, one cart with a set, played to
+  its placard with `NIBCASE_DEBUG=cheevos`: the player's own, from the service's TIC-80 list
+  (TIC-80's demo carts aren't known to it).
+- **WASM-4**: `RC_CONSOLE_WASM4` (72). A cart's hash is the MD5 of its whole file (`.wasm`).
+  rcheevos maps one region, 64 KiB of system RAM at $000000 (the disk isn't mapped: a game
+  can't read it without loading it into its memory); the core gives system RAM of 64 KiB (the
+  cart's linear memory) and the 1,024-byte disk as save RAM. `rc_libretro.c` rules out no
+  option. Needed in nibkit: `cart("WASM4", 72, "WASM-4", &["wasm"])`. Then one cart with a
+  set, played to its placard on the device.
+- **Arduboy**: `RC_CONSOLE_ARDUBOY` (71). A `.hex` is hashed as text (`rc_hash_text`: the MD5
+  of the file with its line endings normalised). An `.arduboy` is hashed as a zip
+  (`rc_hash_arduboy` hands it to `rc_hash_arduboyfx`, part of rcheevos' zip code), and **nib-cheevos is built with
+  `RC_HASH_NO_ZIP`** (its `build.rs` leaves `hash_zip.c` out), so an `.arduboy` gets no hash
+  there. rcheevos maps the registers ($000-$0FF) and RAM ($100-$AFF) from system RAM and the
+  EEPROM ($B00-$EFF) from save RAM; Ardens gives system RAM of 2,816 bytes (the AVR's data
+  space: 256 bytes of registers, then 2,560 of RAM), and, with the package's patch, the
+  1,024-byte EEPROM itself as save RAM (before it, a copy that went stale). `rc_libretro.c`
+  rules out no option. Needed in nibkit: `cart("ARDUBOY", 71, "Arduboy", &["hex",
+  "arduboy"])`, and zip hashing for `.arduboy`. Then one game with a set, played to its
+  placard on the device.
+

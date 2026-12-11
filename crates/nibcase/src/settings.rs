@@ -5,25 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 pub fn stem(path: &Path) -> String {
-    let mut name = path
-        .file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
-    if path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
-    {
-        if let Some((base, ext)) = name.rsplit_once('.') {
-            if nibcase_libretro::systems::System::ALL
-                .into_iter()
-                .any(|s| s.extensions().iter().any(|e| ext.eq_ignore_ascii_case(e)))
-            {
-                name = base.to_owned();
-            }
-        }
-    }
-    name
+    nibcase_libretro::systems::game_name(path)
 }
 pub fn core_id(path: &Path) -> String {
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -82,6 +64,12 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// (640 x 480 by default, not the console's own 320 x 240), for a 4:3 television, the panel's
 /// own shape: it is fitted at the TV's shape and fills the panel whatever that size is (by whole
 /// steps 640 x 480 would stay at 1x). Its stick is the N64's.
+/// A PICO-8 cart's 128 x 128 is six times its size by whole steps (768 x 768, the top panel's
+/// height) with square pixels, as it is drawn: the defaults, nothing of its own.
+/// A TIC-80 cart's picture is 256 x 144 with the border the core draws round its 240 x 136, four
+/// times its size by whole steps (1024 x 576, the panel's full width): the defaults too.
+/// A WASM-4 cart's 160 x 160 is four times its size (640 x 640), square: the defaults again.
+/// The Arduboy's 128 x 64 is eight times its size (1024 x 512, the panel's width), and again.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(

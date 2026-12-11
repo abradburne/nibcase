@@ -28,6 +28,10 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | ColecoVision (Gearcoleco) | no game: a placeholder cart and BIOS (zeros) | not yet: nothing installed there | any game (needs `colecovision.rom`), the touch keypad in hand, the core's time |
 | Intellivision (FreeIntv) | no game run: 4-Tris (GPL, in the core's source) loads, but the machine halts on a placeholder BIOS | not yet | any game (needs `exec.bin`, `grom.bin`), the disc on the stick, the core's keypad |
 | Vectrex (vecx) | Mine Storm (in the core) and an original test cart, in the build machine | not yet | the GPU renderer on the DS+'s Mali and its time, a game cart, the stick in hand |
+| PICO-8 (FAKE-08) | eight free carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, a long game |
+| TIC-80 | TIC-80's own demo carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, the stick as the mouse, a placard (needs nibkit) |
+| WASM-4 | eight carts from WASM-4's own archive, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, a placard (needs nibkit) |
+| Arduboy (Ardens) | six free games from Ardens' own tests, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, how long a 17 MB state takes to write, a placard (needs nibkit) |
 
 ## The first SNES release, 2026-10-20
 
@@ -976,3 +980,145 @@ runs; nothing here says it is fast enough on the Cortex-A55.
   every frame back, about 10 ms more on Panfrost, as the PSP showed) at 4:3 Resolution 320x240,
   640x480 and 960x720, and choose the default from that; if a game is over the frame, try
   the frame-buffer options (Copy colour/depth buffer to RDRAM off) before anything else.
+
+## PICO-8 / FAKE-08 (2026-12-11)
+
+Built and run in the aarch64 build machine only (an Apple silicon VM): **nothing here was run on
+the RG DS+**, and a frame's cost there says nothing about the Cortex-A55, so none is given.
+"Runs" means it ran there.
+
+- **Core:** FAKE-08 814991a (2026-06-13; reports `fake-08 0.0.2.20a`, 60 Hz, 22,050 Hz sound,
+  128 x 128), built from `packaging/cores/fake08/PKGBUILD` with its two patches, `platform=unix`
+  and `-mcpu=cortex-a55`. Not in Arch Linux ARM's repositories.
+- **Carts** (free, each from its author's own repository, none committed): Minima and Anteform
+  (Feneric, GPL-3.0; `.p8.png`), Scumm-8's game (Liquidream, MIT; `.p8`), Crate (HarmonyHoney,
+  Unlicense; `.p8`), Pico8Platformer (Enichan, MIT; `.p8.png`), Bongo Cat (aquova, CC0;
+  `.p8.png`), FAKE-08's own `ld45.p8` (MIT) and Antsy Alien Attack Pico (Wimpy's World, MIT;
+  `.p8.png`).
+- **Played** (`nibcase-test --bench <core> <cart> --system PICO8 --frames 1800 --press ...`,
+  frames looked at): seven run as they should, title to play, with input. **Antsy Alien Attack
+  Pico** plays its title and first zone, then stops on a Lua error (`attempt to perform
+  arithmetic on field 'wait' (a function value)`) and drops to FAKE-08's cart browser: the
+  core's compatibility, not looked into further. One line of the seven, Scumm-8:
+  `core=fake-08 version=0.0.2.20a frames=1800 fps=60.00000 size=128x128 video=b1a231a1f39a0bc8
+  audio=ec571a63cab6b1e5`.
+- **Zipped:** `Minima.p8.png.zip` gives the same picture as the cart itself (600 frames,
+  `video=a2304a98e9acd57f` both).
+- **Project sources aren't carts:** two `.p8` files whose code is `#include`d from `.lua` files
+  beside them (2048 by rbits0, the Platformer's text cart) show a black screen, run in place
+  too.
+- **Save states:** `nibcase-test --state-check` says `core has no supported save states`, as
+  meant (the patch). Before the patch, a state restored the picture but not the game: the core
+  logged `PERSIST ERROR: attempt to persist a light C function` and a Lua state of 0 bytes.
+- **In the player** (headless, `SDL_VIDEODRIVER=dummy`): Minima for 600 frames exits 0, and on
+  SIGTERM exits 0; the log names the buttons (`B=Button O A=Button X Start=Button Pause`); the
+  saves folder holds `cdata/minima0.p8d.txt` and no state; the screenshot shows the game 768 x
+  768 in the middle of the top panel, the bottom panel blank.
+- **The log survives a save:** before the first patch the process's `stderr` was closed when a
+  cart with cartdata was unloaded (seen as `nibcase-test` ending with status 1 and no message).
+- **Retro8** ddc06a1 (GPL-3.0), tried with the same carts: Bongo Cat and `ld45` right; the
+  Platformer without its ground, Crate's timer stuck; the other four black or stopped on Lua
+  errors; O and X the other way round; no save states. Not registered, not packaged.
+- **Checks:** `make check` passes (the `pico8_carts_and_their_names` test covers the names,
+  `registration.rs` the core's description).
+- **Not checked:** anything on the device; sound by ear; carts that `load()` other carts.
+
+## TIC-80 (2026-12-11)
+
+Built and run in the aarch64 build machine only: **nothing here was run on the RG DS+**, and no
+frame's cost is given. "Runs" means it ran there.
+
+- **Core:** TIC-80 v1.4.1 (b3dbd59; reports `TIC-80 1.4.1 (b3dbd59)`, 60 Hz, 44,100 Hz sound,
+  256 x 144), built from `packaging/cores/tic80/PKGBUILD` with its patch: CMake and Ninja,
+  `MinSizeRel`, `-mcpu=cortex-a55`, every language but Ruby (`BUILD_WITH_RUBY=OFF`; mruby wants
+  rake) and Forth (off in the release's own configuration here). Not in Arch Linux ARM's
+  repositories.
+- **Carts:** TIC-80's own demo carts (MIT, with TIC-80: `demos/`), as the `.tic` files its
+  source carries packed in `build/assets/*.tic.dat`, unpacked here; none committed.
+- **Played** (`nibcase-test --bench <core> <cart> --frames ... --press ...`, frames looked at):
+  Tetris, Quest, Car and P3D run with input; the "Hello World" carts in Lua, JavaScript,
+  MoonScript, Fennel, YueScript, Wren, Squirrel, Python, Janet, Scheme, Gravity, MiniScript and
+  WebAssembly each draw theirs. The Ruby and Forth demos draw nothing (the Forth one logs a Lua
+  syntax error: with no Forth built, the core takes it for Lua). One line, Tetris:
+  `core=TIC-80 version=1.4.1 (b3dbd59) frames=600 fps=60.00000 size=256x144
+  video=02ffa620c6d9b666 audio=3eec405aaa5807a5`.
+- **Sound:** the Music demo is silent until a button starts it; with A pressed at frame 60 the
+  sound's hash differs from the silent run's (`b316b8a212dc763d` against `3eec405aaa5807a5`).
+  Not heard.
+- **Save states:** before the patch `--state-check` passed for carts standing at a title and
+  failed for P3D (`save-state continuation differs: video_match=false`): the core's state is
+  the cart's `pmem` alone. With the patch: `core has no supported save states`, as meant.
+- **In the player** (headless): Tetris for 600 frames exits 0, and on SIGTERM exits 0; the log
+  names the buttons (`B=A A=B X=Y Y=X L=Slow Mouse L2=Mouse Right Click R2=Mouse Left Click`);
+  the saves folder holds `tetris.srm` and no state; the screenshot shows the picture 1024 x 576
+  on the top panel, the bottom panel blank.
+- **Checks:** `make check` passes (`tic80_carts`, `registration.rs`).
+- **Not checked:** anything on the device; the stick as the mouse (no stick on the build
+  machine: only that the option is set and pad carts play the same); sound by ear;
+  RetroAchievements (below, and docs/retroachievements.md).
+
+## WASM-4 (2026-12-11)
+
+Built and run in the aarch64 build machine only: **nothing here was run on the RG DS+**, and no
+frame's cost is given.
+
+- **Core:** WASM-4 a79314d (2026-11-17; reports `WASM-4 v1 a79314d`, 60 Hz, 44,100 Hz sound,
+  160 x 160) with wasm3 d77cd81, built from `packaging/cores/wasm4/PKGBUILD` (CMake and Ninja,
+  `-mcpu=cortex-a55`). Two things the package's build puts right: libm is named (the core's
+  own build doesn't link it, and `nibcase-test` could not load it: `undefined symbol: powf`),
+  and it is configured from inside the source, or the core reports `v1 unknown`.
+- **Carts:** eight from the archive in WASM-4's own repository (`site/static/carts/`, licensed
+  there CC BY-NC-SA 4.0): 2048, Antcopter, Cosmic Hopper, Disk-0 Madness, Formula 1, Glowfish
+  Chess, Kittygame and Lakeshooter. None committed.
+- **Played** (`nibcase-test --bench <core> <cart> --frames 900 --press ...`, frames looked at):
+  all eight run and take input. One line, Antcopter: `core=WASM-4 version=v1 a79314d frames=900
+  fps=60.00000 size=160x160 video=4502f6e420677ce9 audio=7999b34a59613435`.
+- **Sound:** with the core's own default (Audio type "callback") every cart's sound is empty
+  (no samples at all: `audio=cbf29ce484222325`); with "normal", the default here, each cart's
+  differs. Not heard.
+- **Save states** (`--state-check`): the picture continues the same after a load for all eight;
+  the sound too for four, and for the other four it differs from the first sample (a note
+  sounding when the state was made isn't in the state): `save-state continuation differs:
+  video_match=true, audio_match=false`.
+- **In the player** (headless): Antcopter for 600 frames exits 0, and on SIGTERM exits 0; the
+  log has `Using normal audio` and the buttons (`A=X B=Z`); the saves folder holds
+  `antcopter.srm` and `antcopter.auto.state`. The log also has `unsupported environment call
+  65` and `66`, which the core asks and does without.
+- **Checks:** `make check` passes (`wasm4_carts`, `registration.rs`).
+- **Not checked:** anything on the device; sound by ear; a cart that saves to disk, across two
+  runs; mouse carts (not playable).
+
+## Arduboy / Ardens (2026-12-11)
+
+Built and run in the aarch64 build machine only: **nothing here was run on the RG DS+**, and no
+frame's cost is given.
+
+- **Cores:** Ardens v0.25.15 (5653e15; reports `Ardens v0.25.15`, 60 Hz, 50,000 Hz sound,
+  128 x 64), built from `packaging/cores/ardens/PKGBUILD` with its patch (CMake and Ninja,
+  `-DARDENS_LIBRETRO=ON`, `-mcpu=cortex-a55`). Arduous 831b83e (GPL-3.0, with simavr) was built
+  beside it to compare. Neither is in Arch Linux ARM's repositories.
+- **Games** (the ones Ardens' own repository carries for its tests and benchmarks, by its
+  author, Peter Brown, as their packages say: Ardens is MIT; `racing_game.hex` names no author;
+  none committed): ArduChess, ArduGolf and the racing game (`.hex`); Return of the Ardu,
+  Dazzle Dash and ArduGolf FX (`.arduboy`, the last two with FX data).
+- **Played** (`nibcase-test --bench <core> <game> --frames 900 --press ...`, frames looked at):
+  all six run in Ardens and take input, and each passes `--state-check` (`video and audio
+  continuation match`). Return of the Ardu shows its greys. One line, ArduChess:
+  `core=Ardens version=v0.25.15 frames=900 fps=60.00000 size=128x64 video=d0aadd730231b321
+  audio=282cbef8c551e785`. The patched core gives the same pictures as the unpatched one.
+- **Arduous:** the three `.hex` games run and pass `--state-check`, the pictures the same to
+  look at; the three `.arduboy` packages don't load.
+- **In the player** (headless): ArduGolf for 600 frames exits 0, and on SIGTERM exits 0; the
+  buttons are the core's (`A=A B=B`); the saves folder holds `ardugolf.srm`, 1,024 bytes, and
+  `ardugolf.auto.state`, 16,875,916 bytes (the core logs `Calculated serialize size:
+  16870169`). With the unpatched core the `.srm` was 16,778,240 bytes. Dazzle Dash
+  (`.arduboy`) the same way: exits 0 both times.
+- **Zipped:** `arduchess.hex.zip` is refused (`Unsupported file type`, `core rejected the
+  game`): nibcase unpacks it but the core is given the zip's name, by which it tells a game's
+  type. Arduboy zips aren't taken (`System::takes`).
+- **The core's own save file:** with buttons pressed in `nibcase-test`, ArduGolf and ArduGolf FX
+  log `Saved to .../ardens_<hash>.save`; a second run that loads it wasn't made.
+- **Checks:** `make check` passes (`arduboy_games`, `registration.rs`).
+- **Not checked:** anything on the device; sound by ear; a save across two runs; how long the
+  17 MB resume state takes to write to a card.
+

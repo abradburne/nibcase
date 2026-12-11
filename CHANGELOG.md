@@ -102,6 +102,46 @@
 - A state a core refuses before its first frame is tried again after one frame (Mupen64Plus-Next
   refuses, without the quirk that says so, and a game's resume point was skipped).
 
+
+- **PICO-8 carts**, through FAKE-08 (`nibcase-fake08`, MIT), a free reimplementation of the
+  fantasy console, built pinned with two patches (`packaging/cores/fake08/`). `Roms/PICO8`:
+  `.p8.png` (the cartridge's picture) and `.p8`, zipped or not. A `.p8.png` is known by both
+  extensions together, and a cart's name, its saves folder's, is without them
+  (`Saves/PICO8/Celeste/` for `Celeste.p8.png`).
+  - 128 x 128, six times its size (768 x 768). B is PICO-8's O and A its X; Start is the cart's
+    own pause menu.
+  - A game's own saves (`cartdata`) are kept in its saves folder. No save states and no resume
+    point: the core's didn't hold a game's Lua state, so the package turns them off.
+  - Seven of eight free carts tried play; one stops on a Lua error (docs/validation.md). Retro8,
+    the other core tried, played two of them properly and is not offered.
+  - Not yet run on the RG DS+. PICO-8 is not a RetroAchievements console.
+- **TIC-80 carts** (`.tic`, `Roms/TIC80`), through TIC-80's own core (`nibcase-tic80`, MIT),
+  built pinned at its release v1.4.1 with one patch (`packaging/cores/tic80/`).
+  - 240 x 136 in its border, 256 x 144, four times its size: 1024 x 576, the panel's width.
+  - Carts in every language of the release but Ruby and Forth.
+  - A cart that uses the mouse gets the stick as one (R2 and L2 its buttons): the core's
+    Pointer Device is Left Analog by default here. No keyboard.
+  - A cart's own saves (`pmem`) are its battery save. No save states and no resume point: the
+    core's "state" was that same save memory, so the package turns states off.
+  - Not yet run on the RG DS+, and no RetroAchievements yet: nibkit's nib-cheevos doesn't name
+    the console (docs/retroachievements.md).
+- **WASM-4 carts** (`.wasm`, `Roms/WASM4`), through WASM-4's own core with wasm3
+  (`nibcase-wasm4`, ISC and MIT), built pinned (`packaging/cores/wasm4/`).
+  - 160 x 160, four times its size (640 x 640). WASM-4's X is A and its Z is B.
+  - Sound through the frames: the core's Audio type is "normal" by default here and hidden,
+    its own default (libretro's audio callback) being silence in nibcase.
+  - A cart's disk (1,024 bytes) is its battery save; save states and the resume point work.
+  - Not yet run on the RG DS+, and no RetroAchievements yet (nibkit, as TIC-80).
+- **Arduboy games** (`.hex` and `.arduboy`, `Roms/ARDUBOY`), through Ardens (`nibcase-ardens`,
+  MIT), built pinned at its release v0.25.15 with one patch (`packaging/cores/ardens/`).
+  - 128 x 64, eight times its size: 1024 x 512, the panel's width. FX games play. No zipped
+    `.hex`: the core knows a game by its name and refuses one.
+  - The EEPROM is the battery save (1 KiB): the core gave the whole 16 MiB FX chip with it, so
+    the package's patch makes it the EEPROM alone. Save states work, at 17 MB each.
+  - Arduous (GPL-3.0), the other core tried, plays `.hex` alone and is not offered.
+  - Not yet run on the RG DS+, and no RetroAchievements yet (nibkit, as TIC-80; an `.arduboy`
+    can't be hashed there at all yet).
+
 ## 0.3.2
 
 - Cargo.lock names the workspace's crates at its version: 0.3.1's still had nibcase-libretro and

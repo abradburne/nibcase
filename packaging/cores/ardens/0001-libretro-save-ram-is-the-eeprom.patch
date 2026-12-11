@@ -1,0 +1,62 @@
+diff --git a/src/libretro_core/libretro_impl.cpp b/src/libretro_core/libretro_impl.cpp
+index 2e07975..05c5cb8 100644
+--- a/src/libretro_core/libretro_impl.cpp
++++ b/src/libretro_core/libretro_impl.cpp
+@@ -58,8 +58,6 @@ static std::array<uint32_t, 128 * 64> video_buf;
+ 
+ static std::vector<int16_t> audio_buf;
+ 
+-constexpr size_t SAVE_RAM_BYTES =
+-    sizeof(arduboy->core_state.cpu.eeprom) + absim::w25q128_t::DATA_BYTES;
+ static std::vector<uint8_t> save_buf;
+ 
+ static std::string savedata_filename()
+@@ -133,7 +131,6 @@ void retro_init()
+         func_log(RETRO_LOG_INFO, "Save path: %s\n", save_path);
+ 
+     arduboy = std::make_unique<absim::arduboy_t>();
+-    save_buf.resize(SAVE_RAM_BYTES);
+ }
+ 
+ void retro_deinit()
+@@ -350,25 +347,12 @@ void* retro_get_memory_data(unsigned id)
+     case RETRO_MEMORY_SYSTEM_RAM:
+         return arduboy->core_state.cpu.data.data();
+     case RETRO_MEMORY_SAVE_RAM:
+-        memcpy(save_buf.data() + 0, arduboy->core_state.cpu.eeprom.data(), 1024);
+-        for(size_t i = 0; i < arduboy->peripherals.fx.NUM_SECTORS; ++i)
+-        {
+-            if(arduboy->peripherals.fx.sectors[i])
+-            {
+-                memcpy(
+-                    save_buf.data() + 1024 + i * arduboy->peripherals.fx.SECTOR_BYTES,
+-                    arduboy->peripherals.fx.sectors[i]->data(),
+-                    arduboy->peripherals.fx.SECTOR_BYTES);
+-            }
+-            else
+-            {
+-                memset(
+-                    save_buf.data() + 1024 + i * arduboy->peripherals.fx.SECTOR_BYTES,
+-                    0,
+-                    arduboy->peripherals.fx.SECTOR_BYTES);
+-            }
+-        }
+-        return save_buf.data();
++        // nibOS: the EEPROM itself (1 KiB), not a copy of it followed by the whole 16 MiB FX
++        // flash chip. A frontend keeps this memory as the game's battery save and reads it
++        // while the game runs: the copy was made anew at every call, 16 MiB a time, was stale
++        // between calls, and made every game's save file 16 MiB. The FX chip's save data and
++        // the EEPROM are still kept by the core in its own file in the save directory.
++        return arduboy->core_state.cpu.eeprom.data();
+     case RETRO_MEMORY_VIDEO_RAM:
+         return arduboy->peripherals.display.ram.data();
+     default:
+@@ -383,7 +367,7 @@ size_t retro_get_memory_size(unsigned id)
+     case RETRO_MEMORY_SYSTEM_RAM:
+         return sizeof(arduboy->core_state.cpu.data);
+     case RETRO_MEMORY_SAVE_RAM:
+-        return SAVE_RAM_BYTES;
++        return sizeof(arduboy->core_state.cpu.eeprom);
+     case RETRO_MEMORY_VIDEO_RAM:
+         return sizeof(arduboy->peripherals.display.ram);
+     default:

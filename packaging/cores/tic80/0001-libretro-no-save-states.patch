@@ -1,0 +1,32 @@
+diff --git a/src/system/libretro/tic80_libretro.c b/src/system/libretro/tic80_libretro.c
+index f03f20de..b313086d 100644
+--- a/src/system/libretro/tic80_libretro.c
++++ b/src/system/libretro/tic80_libretro.c
+@@ -1294,6 +1294,11 @@ RETRO_API bool retro_load_game_special(unsigned type, const struct retro_game_in
+  */
+ size_t retro_serialize_size(void)
+ {
++    // nibOS: no save states. What is serialized here is the cart's persistent memory
++    // (pmem(), 1 KiB) alone, which the frontend already keeps as the game's save
++    // (RETRO_MEMORY_SAVE_RAM); none of the game's RAM or its script's state is in it, so a
++    // "state" could not put a game back where it was. A frontend that sees size 0 keeps none.
++    return 0;
+     return TIC_PERSISTENT_SIZE * sizeof(u32);
+ }
+ 
+@@ -1302,6 +1307,7 @@ size_t retro_serialize_size(void)
+  */
+ RETRO_API bool retro_serialize(void* data, size_t size)
+ {
++    return false;
+     TIC_UNUSED(size);
+     if(state == NULL || state->tic == NULL || data == NULL)
+     {
+@@ -1323,6 +1329,7 @@ RETRO_API bool retro_serialize(void* data, size_t size)
+  */
+ RETRO_API bool retro_unserialize(const void* data, size_t size)
+ {
++    return false;
+     if(state == NULL || state->tic == NULL || size != retro_serialize_size() || data == NULL)
+     {
+         return false;

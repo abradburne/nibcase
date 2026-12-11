@@ -1,0 +1,38 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# WASM-4, the WebAssembly fantasy console, as its own native runtime's libretro core (ISC), with
+# wasm3 (MIT) to run the carts.
+pkgname=libretro-wasm4
+pkgver=20261117
+pkgrel=1
+pkgdesc='WASM-4 fantasy console libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/aduros/wasm4'
+license=(ISC)
+depends=(glibc)
+makedepends=(git cmake ninja)
+source=("wasm4::git+https://github.com/aduros/wasm4.git#commit=a79314df03c7c859239f81a3958152c09c3aeaf9")
+sha256sums=('SKIP')
+prepare() {
+    cd "$srcdir/wasm4"
+    # wasm3, at the commit WASM-4 records; the other vendored libraries are the desktop
+    # program's.
+    git submodule update --init -- runtimes/native/vendor/wasm3
+}
+build() {
+    # Configured from inside the source: the build asks git, where it is run, for the commit
+    # the core reports. libm is named: the core uses it and its build doesn't link it, which a
+    # frontend that hasn't loaded libm itself can't make up for (the package's LDFLAGS bind at
+    # load).
+    cd "$srcdir/wasm4/runtimes/native"
+    cmake -S "$srcdir/wasm4/runtimes/native" -B "$srcdir/wasm4/runtimes/native/build-libretro" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_FLAGS='-mcpu=cortex-a55' \
+        -DCMAKE_C_STANDARD_LIBRARIES=-lm \
+        -DLIBRETRO=ON -DWASM_BACKEND=wasm3
+    cmake --build "$srcdir/wasm4/runtimes/native/build-libretro" --target wasm4_libretro
+}
+package() {
+    install -Dm755 "$(find "$srcdir/wasm4/runtimes/native/build-libretro" -name wasm4_libretro.so | head -n1)" "$pkgdir/usr/lib/libretro/wasm4_libretro.so"
+    install -Dm644 "$srcdir/wasm4/LICENSE.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.txt"
+    install -Dm644 "$srcdir/wasm4/runtimes/native/vendor/wasm3/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.wasm3"
+}

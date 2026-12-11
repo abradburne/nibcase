@@ -1,0 +1,51 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# TIC-80, the fantasy computer, as its own libretro core (MIT; the script languages and
+# libraries it builds in are MIT, Zlib, 0BSD or BSD, and blip-buf LGPL-2.1-or-later: see
+# THIRD_PARTY_LICENSES.md in its source). Every script language of the release but Ruby (mruby
+# needs rake to build) and Forth; a Ruby or Forth cart shows the core's error instead.
+#   0001  no save states: what the core serialized was the cart's 1 KiB of persistent memory
+#         (pmem), which the frontend keeps as the game's save anyway, not the game.
+pkgname=libretro-tic80
+pkgver=1.4.1
+pkgrel=1
+pkgdesc='TIC-80 fantasy computer libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/nesbox/TIC-80'
+license=(MIT)
+depends=(gcc-libs)
+makedepends=(git cmake ninja)
+# Tag v1.4.1.
+source=("tic80::git+https://github.com/nesbox/TIC-80.git#commit=b3dbd597eecfe6742f64001c2fe5ba6c1afe55d9"
+        0001-libretro-no-save-states.patch)
+sha256sums=('SKIP'
+            'fc23f949ddb1dd0addbd73bb76d718225e5dcab72fe4b47d1f5813f53c36ee97')
+prepare() {
+    cd "$srcdir/tic80"
+    # The vendored libraries, each at the commit the release records. Not the ones only the
+    # desktop program or Ruby and Forth need.
+    local m
+    for m in $(git config -f .gitmodules --get-regexp '\.path$' | awk '{print $2}'); do
+        case "$m" in
+            vendor/sdl2|vendor/sdl-gpu|vendor/sokol|vendor/mruby|vendor/pforth) ;;
+            *) git submodule update --init --recursive -- "$m" ;;
+        esac
+    done
+    patch -Np1 -i "$srcdir/0001-libretro-no-save-states.patch"
+}
+build() {
+    # The build directory is inside the source: the build patches a vendored library (Gravity)
+    # with git, by a path relative to the repository.
+    cmake -S "$srcdir/tic80" -B "$srcdir/tic80/build-libretro" -G Ninja \
+        -DCMAKE_BUILD_TYPE=MinSizeRel \
+        -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+        -DCMAKE_C_FLAGS='-mcpu=cortex-a55' -DCMAKE_CXX_FLAGS='-mcpu=cortex-a55' \
+        -DBUILD_LIBRETRO=ON -DBUILD_SDL=OFF -DBUILD_SDLGPU=OFF -DBUILD_SOKOL=OFF \
+        -DBUILD_PLAYER=OFF -DBUILD_DEMO_CARTS=OFF -DBUILD_PRO=OFF -DBUILD_TOOLS=OFF \
+        -DBUILD_WITH_ALL=ON -DBUILD_WITH_RUBY=OFF
+    cmake --build "$srcdir/tic80/build-libretro" --target tic80_libretro
+}
+package() {
+    install -Dm755 "$(find "$srcdir/tic80/build-libretro" -name tic80_libretro.so | head -n1)" "$pkgdir/usr/lib/libretro/tic80_libretro.so"
+    install -Dm644 "$srcdir/tic80/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 "$srcdir/tic80/THIRD_PARTY_LICENSES.md" "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_LICENSES.md"
+}
