@@ -33,7 +33,8 @@
   - Not yet run on the RG DS+, and no RetroAchievements yet (nibkit, as TIC-80).
 - **Arduboy games** (`.hex` and `.arduboy`, `Roms/ARDUBOY`), through Ardens (`nibcase-ardens`,
   MIT), built pinned at its release v0.25.15 with one patch (`packaging/cores/ardens/`).
-  - 128 x 64, eight times its size: 1024 x 512, the panel's width. FX games play.
+  - 128 x 64, eight times its size: 1024 x 512, the panel's width. FX games play. No zipped
+    `.hex`: the core knows a game by its name and refuses one.
   - The EEPROM is the battery save (1 KiB): the core gave the whole 16 MiB FX chip with it, so
     the package's patch makes it the EEPROM alone. Save states work, at 17 MB each.
   - Arduous (GPL-3.0), the other core tried, plays `.hex` alone and is not offered.

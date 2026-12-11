@@ -483,8 +483,9 @@ impl System {
             return self == Self::Pico8;
         }
         path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-            // Discs aren't played from inside a zip.
-            (e.eq_ignore_ascii_case("zip") && !self.discs())
+            // Discs aren't played from inside a zip; nor is an Arduboy `.hex`, which Ardens
+            // knows by the name it is given (`.hex.zip` is no type of its).
+            (e.eq_ignore_ascii_case("zip") && !self.discs() && self != Self::Arduboy)
                 || (e.eq_ignore_ascii_case("7z") && self.sets())
                 || self.extensions().iter().any(|x| e.eq_ignore_ascii_case(x))
         })
@@ -840,13 +841,12 @@ mod tests {
         assert!(hidden_option("wasm4", "wasm4_audio_type"));
         assert!(!hidden_option("wasm4", "wasm4_touchscreen_hold_frames"));
     }
-    /// The Arduboy: `.hex` programs, zipped or not, and `.arduboy` packages.
+    /// The Arduboy: `.hex` programs and `.arduboy` packages; no zips (the core refuses them).
     #[test]
     fn arduboy_games() {
         for name in [
             "ArduChess.hex",
             "ArduChess.HEX",
-            "ArduChess.hex.zip",
             "Dazzle Dash.arduboy",
             "/Roms/ARDUBOY/ArduGolf.arduboy",
         ] {
@@ -869,6 +869,9 @@ mod tests {
             System::of_core(Path::new("ardens_libretro.so")),
             [System::Arduboy]
         );
+        assert!(!System::Arduboy.takes(Path::new("/Roms/ARDUBOY/ArduChess.zip")));
+        assert!(!System::Arduboy.takes(Path::new("/Roms/ARDUBOY/ArduChess.hex.zip")));
+        assert!(System::Arduboy.takes(Path::new("/Roms/ARDUBOY/ArduChess.hex")));
         assert!(!System::Arduboy.achievements() && System::Arduboy.bios().is_none());
     }
     #[test]

@@ -298,7 +298,7 @@ native runtime, with wasm3 to run the carts.
 Real hardware, the size of a credit card: an 8-bit ATmega32U4, a 128 x 64 one-bit OLED, six
 buttons. No BIOS. Played by Ardens, which simulates the Arduboy FX too.
 
-- **Games:** `.hex` (the program, Intel HEX; may be zipped) and `.arduboy` (a zip the core
+- **Games:** `.hex` (the program, Intel HEX; not zipped: the core refuses `.hex.zip`) and `.arduboy` (a zip the core
   opens itself: the program, its FX data, its save, its details). FX games play.
 - **Picture:** 128 x 64, eight times its size by whole steps: 1024 x 512, the panel's full
   width, square pixels: the defaults. The core blends the OLED's frames, so a game that

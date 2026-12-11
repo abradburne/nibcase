@@ -9,7 +9,8 @@ No BIOS, and no game is distributed: put your own in `Roms/ARDUBOY` on either ca
 games are free and made by its community.
 
 - **Games:** `.hex` (the program) and `.arduboy` (a package: the program, its FX data, its
-  details), FX games too. A `.hex` may be zipped; an `.arduboy` is a zip already.
+  details), FX games too. Not zipped: the core
+  knows a game by its name, and refuses a `.hex.zip` (an `.arduboy` is a zip already).
 - **Screen:** 128 x 64, eight times its size by whole steps: 1024 x 512, the panel's full
   width. Games that flicker pixels to make greys show greys.
 - **Buttons:** the D-pad, A and B, as on the Arduboy.

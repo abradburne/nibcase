@@ -672,6 +672,9 @@ frame's cost is given.
   `ardugolf.auto.state`, 16,875,916 bytes (the core logs `Calculated serialize size:
   16870169`). With the unpatched core the `.srm` was 16,778,240 bytes. Dazzle Dash
   (`.arduboy`) the same way: exits 0 both times.
+- **Zipped:** `arduchess.hex.zip` is refused (`Unsupported file type`, `core rejected the
+  game`): nibcase unpacks it but the core is given the zip's name, by which it tells a game's
+  type. Arduboy zips aren't taken (`System::takes`).
 - **The core's own save file:** with buttons pressed in `nibcase-test`, ArduGolf and ArduGolf FX
   log `Saved to .../ardens_<hash>.save`; a second run that loads it wasn't made.
 - **Checks:** `make check` passes (`arduboy_games`, `registration.rs`).
