@@ -537,9 +537,9 @@ fn renamed_bios<'a>(dir: &Path, wanted: &[&'a str]) -> Option<(&'a str, PathBuf)
     })
 }
 
-/// A BIOS folder of nibcase's for a renamed BIOS: links to everything in the card's `from`,
-/// and `want` linked to `found`. The player's files are never renamed.
-fn link_bios(from: &Path, dir: &Path, want: &str, found: &Path) -> Result<PathBuf, String> {
+/// A BIOS folder of nibcase's for renamed BIOS files: links to everything in the card's
+/// `from`, and each `want` linked to its `found`. The player's files are never renamed.
+fn link_bios(from: &Path, dir: &Path, renamed: &[(&str, PathBuf)]) -> Result<PathBuf, String> {
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let link = |target: &Path, name: &std::ffi::OsStr| {
@@ -550,11 +550,16 @@ fn link_bios(from: &Path, dir: &Path, want: &str, found: &Path) -> Result<PathBu
         .map_err(|e| e.to_string())?
         .flatten()
     {
-        if entry.file_name() != std::ffi::OsStr::new(want) {
+        if !renamed
+            .iter()
+            .any(|(want, _)| entry.file_name() == std::ffi::OsStr::new(want))
+        {
             link(&entry.path(), &entry.file_name())?;
         }
     }
-    link(found, std::ffi::OsStr::new(want))?;
+    for (want, found) in renamed {
+        link(found, std::ffi::OsStr::new(want))?;
+    }
     Ok(dir.to_owned())
 }
 
@@ -580,6 +585,25 @@ fn bios_dir(
     let wanted: Vec<&str> = needed.into_iter().chain(optional.iter().copied()).collect();
     let bios = explicit
         .map(Path::to_owned)
+        // Several needed, some named another way (`EXEC.BIN`, `GROM.BIN`): the card that has
+        // them all, each offered under the name the core looks for.
+        .or_else(|| {
+            let all: Vec<&str> = needed.into_iter().chain(with.iter().copied()).collect();
+            candidates
+                .iter()
+                .filter(|_| !with.is_empty())
+                .find_map(|dir| {
+                    let mut renamed = Vec::new();
+                    for file in all.iter().filter(|f| !usable(dir, f)) {
+                        let (want, found) = renamed_bios(dir, &[file])?;
+                        usable(dir, &found.file_name()?.to_string_lossy()).then_some(())?;
+                        renamed.push((want, found));
+                    }
+                    (!renamed.is_empty())
+                        .then(|| link_bios(dir, &links.join(system), &renamed).ok())
+                        .flatten()
+                })
+        })
         .or_else(|| {
             let file = needed?;
             candidates
@@ -605,7 +629,7 @@ fn bios_dir(
                 let (want, found) = renamed_bios(dir, &wanted)?;
                 let path = found.clone();
                 usable(dir, &found.file_name()?.to_string_lossy())
-                    .then(|| link_bios(dir, &links.join(system), want, &path).ok())
+                    .then(|| link_bios(dir, &links.join(system), &[(want, path)]).ok())
                     .flatten()
             })
         })
@@ -1527,6 +1551,24 @@ mod tests {
         );
         std::fs::write(second.join("colecovision.rom"), [1; 8192]).unwrap();
         assert_eq!(bios_dir(None, &roots, "COLECO", &links).unwrap(), second);
+        // Both named another way, or one of them: offered under the core's names through
+        // nibcase's links, the player's files left as they are.
+        for (exec, grom) in [("EXEC.BIN", "GROM.BIN"), ("exec.bin", "Grom.bin")] {
+            let third = temp.join("three/BIOS");
+            let _ = std::fs::remove_dir_all(&third);
+            std::fs::create_dir_all(&third).unwrap();
+            std::fs::write(third.join(exec), [1; 8192]).unwrap();
+            std::fs::write(third.join(grom), [1; 2048]).unwrap();
+            // A file system that ignores case finds them as they are.
+            if third.join("grom.bin").exists() {
+                continue;
+            }
+            let found = bios_dir(None, &[temp.join("three/Roms")], "INTV", &links).unwrap();
+            assert_eq!(found, links.join("INTV"));
+            assert_eq!(std::fs::read(found.join("exec.bin")).unwrap().len(), 8192);
+            assert_eq!(std::fs::read(found.join("grom.bin")).unwrap().len(), 2048);
+            assert!(third.join(exec).is_file() && third.join(grom).is_file());
+        }
         // The Vectrex needs none.
         assert_eq!(bios_dir(None, &roots, "VECTREX", &links).unwrap(), first);
         std::fs::remove_dir_all(temp).unwrap();

@@ -7,7 +7,8 @@ zipped. No ROMs or firmware are distributed.
 
 **BIOS, required, both:** the player's own Executive ROM `exec.bin` (md5
 `62e761035cb657903761800f4437b8af`) and Graphics ROM `grom.bin` (md5
-`0cd5946c6473e42e8e4c2137785e427f`), lower-case names, together in `BIOS/` on one card. Without
+`0cd5946c6473e42e8e4c2137785e427f`), together in `BIOS/` on one card (named in capitals they
+are found too). Without
 both nibcase names the missing ones rather than start (the core itself would start and halt).
 
 **The controller.** The stick is the disc, all 16 directions (Stick as D-pad is off for this

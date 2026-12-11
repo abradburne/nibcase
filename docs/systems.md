@@ -83,8 +83,8 @@ card (`/mnt/roms/BIOS` or the second card's); nibcase uses the card that has the
 | `syscard3.pce` | PC Engine CD | Yes | `38179df8f4ac870017db21ebcbf53114` (262,144 bytes) | A copy with a 512-byte copier header (262,656 bytes, md5 `ff1a674273fe3540ccef576376407d1d`) works as it is: the core skips the header. Never strip the player's file. |
 | `disksys.rom` | Famicom Disk System | Yes | `ca30b50f880eb660a320674ed365ef7a` | 8,192 bytes. |
 | `colecovision.rom` | ColecoVision | Yes | `2c66f5911e5b42b8ebe113403548eee7` | 8,192 bytes. |
-| `exec.bin` | Intellivision | Yes, with `grom.bin` | `62e761035cb657903761800f4437b8af` | The Executive ROM. Lower-case name. |
-| `grom.bin` | Intellivision | Yes, with `exec.bin` | `0cd5946c6473e42e8e4c2137785e427f` | The Graphics ROM. Both on the same card. |
+| `exec.bin` | Intellivision | Yes, with `grom.bin` | `62e761035cb657903761800f4437b8af` | The Executive ROM. |
+| `grom.bin` | Intellivision | Yes, with `exec.bin` | `0cd5946c6473e42e8e4c2137785e427f` | The Graphics ROM. Both on the same card; named in capitals (`EXEC.BIN`, `GROM.BIN`) they are found too. |
 | `scph5501.bin` | PlayStation | No (recommended) | `490f666e1afb15b7362b406ed1cea246` | Without any PlayStation BIOS the core's own (HLE) plays most games, and the menu says which file to add. |
 | `scph1001.bin` | PlayStation | No | `924e392ed05558ffdb115408c263dccf` | |
 | `scph7001.bin` | PlayStation | No | `1e68c231d0896b7eadcad1d7d8e76129` | |
@@ -224,8 +224,8 @@ different conversion of a unit is drawn whole, never cut wrongly.
   are touch keys on the bottom panel** (`crates/nibcase/src/keypad.rs`): Bottom screen in play
   is on by default for this system, a tap holds its key for 8 frames, and a tap beside the keys
   opens the menu as before. With the bottom panel off there are the buttons only. The stick is
-  never passed to this core as an analog stick (it reaches it as the D-pad, Stick as D-pad),
-  or every push of it would be a 9 or a 0. The menu's Play page lists the controls.
+  never passed to this core as an analog stick, or every push of it would be a 9 or a 0: it
+  is the joystick through Stick as D-pad, and with that setting off it does nothing here. The menu's Play page lists the controls.
 - **Hidden options** (`HIDDEN_OPTIONS`): the ADAM computer's (no ADAM tape or disk is
   registered, and there is no keyboard) and the spinners' (read from a mouse). The Super Action
   controller's purple and blue buttons are on a right stick, which nibcase doesn't have.
