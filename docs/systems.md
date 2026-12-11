@@ -217,8 +217,9 @@ the device.
   read by Yabause only (it gets the Disc row); YabaSanshiro reads no playlists, and nibcase
   refuses one for it rather than let it start with an empty drive. A Saturn game's discs each
   start by themselves, so playing a disc's own file loses nothing but the Disc row. A `.chd`
-  of a disc with a single track didn't load in either core in the build machine (a homebrew
-  disc; with an audio track after it, it did): keep such a disc as `.cue`.
+  of a disc with a single track didn't load in either core in the build machine, and a
+  `.chd`'s last track may not play (both cores' CHD reader looks past its track list for it:
+  [validation](validation.md)): where a `.chd` fails, the disc as `.cue` is read rightly.
 - **Yabause** (Arch Linux ARM's `libretro-yabause`, 0.9.15): draws in software and interprets
   the Saturn's two SH-2s. It needs no BIOS: without one its emulated BIOS plays, less
   compatibly, and the menu says which file to add. Listed first, so it is what plays by default

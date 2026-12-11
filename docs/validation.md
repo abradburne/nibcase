@@ -564,11 +564,15 @@ track, no CD audio), as its `.cue` and `.iso`, as a `.cue` with a 2352-byte `.bi
   a resume state**: both declare their states single-session.
 - **Discs:** `.cue` with `.iso` and with a raw `.bin`: both cores. `.m3u`: Yabause; refused for
   YabaSanshiro. **A `.chd` of one track fails in both**: Yabause refuses it ("Cannot initialize
-  Game"; its CHD reader opened the file and read the first sector rightly, in a debugger), and
-  YabaSanshiro starts without the game (320x224, another picture). The same disc with a second
-  (audio) track added plays as a `.chd` in both, the pictures the same as the `.cue`'s. A
-  commercial disc with audio tracks should be as the second; a data-only one may not load as
-  `.chd`.
+  Game") and YabaSanshiro logs the same line and runs on without the game (a black 320x224
+  picture, where the game gives 320x240). The same disc with a second (audio) track added plays as a `.chd` in
+  both, the pictures the same as the `.cue`'s. The cause, in a debugger on Yabause built from
+  the same commit: both cores' CHD reader (`ISOCDReadSectorFADFromCHD`, the same code in each)
+  finds a sector's track by the start of the track after it, and for a disc's last track
+  reads that from past the end of its track list (here it read 0, so sector 207 was in no
+  track). So **the last track of any `.chd` is at the mercy of what lies after the list**: a
+  one-track disc may not load, and a disc's last audio track may not play. A `.cue` is read
+  by other code and has neither fault.
 - **Not run:** Beetle Saturn (673f3e5 builds; it has no BIOS of its own and stops at "Cannot
   open BIOS file"), so it isn't registered; Kronos (its libretro core asks only for an OpenGL
   4.3 core context: ruled out from its build files, never built).
