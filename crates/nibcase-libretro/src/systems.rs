@@ -297,7 +297,13 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
         // core's own choice puts the C buttons on the right stick, which the DS+ doesn't have
         // (or on the face buttons while R2 is held). Not a speed setting: nothing here was
         // measured on the device.
-        &[("mupen64plus-alt-map", "True")],
+        &[
+            ("mupen64plus-alt-map", "True"),
+            // The core's OpenGL ES builds default to blending without the shader, which draws
+            // flat-filled triangles black. The shader's costs nothing measurable on the device
+            // (docs/validation.md).
+            ("mupen64plus-EnableLegacyBlending", "False"),
+        ],
     ),
 ];
 

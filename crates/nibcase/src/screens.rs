@@ -450,8 +450,11 @@ impl Screens {
                 // SAFETY: uniquely owned; its renderer is alive on this thread.
                 unsafe { old.texture.destroy() };
             }
+            // RGBA32's bytes without the alpha (XBGR8888): what a core leaves in its
+            // framebuffer's alpha is not coverage (Mupen64Plus-Next's blender writes 0 there),
+            // and drawn with it the picture would reach the panel, and a screenshot, see-through.
             let mut texture = self.creators[self.top.canvas]
-                .create_texture_static(PixelFormatEnum::RGBA32, frame.size.0, frame.size.1)
+                .create_texture_static(PixelFormatEnum::BGR888, frame.size.0, frame.size.1)
                 .map_err(|e| e.to_string())?;
             texture.set_blend_mode(BlendMode::None);
             // SAFETY: binds the renderer's own texture on its context to read its GL name once.
