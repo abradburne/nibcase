@@ -14,6 +14,16 @@
   - Seven of eight free carts tried play; one stops on a Lua error (docs/validation.md). Retro8,
     the other core tried, played two of them properly and is not offered.
   - Not yet run on the RG DS+. PICO-8 is not a RetroAchievements console.
+- **TIC-80 carts** (`.tic`, `Roms/TIC80`), through TIC-80's own core (`nibcase-tic80`, MIT),
+  built pinned at its release v1.4.1 with one patch (`packaging/cores/tic80/`).
+  - 240 x 136 in its border, 256 x 144, four times its size: 1024 x 576, the panel's width.
+  - Carts in every language of the release but Ruby and Forth.
+  - A cart that uses the mouse gets the stick as one (R2 and L2 its buttons): the core's
+    Pointer Device is Left Analog by default here. No keyboard.
+  - A cart's own saves (`pmem`) are its battery save. No save states and no resume point: the
+    core's "state" was that same save memory, so the package turns states off.
+  - Not yet run on the RG DS+, and no RetroAchievements yet: nibkit's nib-cheevos doesn't name
+    the console (docs/retroachievements.md).
 
 ## 0.3.2
 

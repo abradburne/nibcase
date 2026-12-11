@@ -31,12 +31,13 @@ game; disc systems never do.
 | PlayStation | `PS` | `.chd` `.cue` (+ tracks) `.pbp` `.m3u` | PCSX ReARMed | GPL-2.0 | `libretro-pcsx-rearmed-nibos`, pinned c881679 |
 | PSP | `PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP | GPL-2.0-or-later | `libretro-ppsspp-nibos`, release v1.20.4 |
 | PICO-8 | `PICO8` | `.p8.png` `.p8` | FAKE-08 | MIT | `libretro-fake08`, pinned 814991a, two patches |
+| TIC-80 | `TIC80` | `.tic` | TIC-80 | MIT | `libretro-tic80`, pinned v1.4.1 (b3dbd59), one patch |
 | Arcade | `ARCADE` | a set: `.zip` `.7z` | FinalBurn Neo | **Non-commercial** (FB Neo licence) | `libretro-fbneo`, pinned d15071a |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-fake08`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-fake08`, `nibcase-tic80`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -240,6 +241,34 @@ distributed.
   libretro's pointer where the frontend says it has one; nibcase's player doesn't pass the
   touch panel to cores (only `nibcase-test` taps), so such a cart sees no mouse. The bottom
   panel as that pointer is what it would take. There is no keyboard.
+
+### TIC-80
+
+A fantasy computer: no machine and no BIOS. The core is TIC-80's own, at its release v1.4.1.
+
+- **Carts:** `.tic`, zipped or not. Carts written in Lua, MoonScript, Fennel, YueScript,
+  JavaScript, Wren, Squirrel, Python, Janet, Scheme, Gravity, MiniScript or WebAssembly play;
+  **Ruby and Forth carts don't** (the package's build leaves the two out: mruby needs rake,
+  which the build machine hasn't) and show an empty screen.
+- **Picture:** the core draws TIC-80's 240 x 136 inside its border, 256 x 144, and whole steps
+  make that four times its size: 1024 x 576, the panel's full width, square pixels. The border
+  is part of TIC-80's picture (a cart can colour it), so it stays; Crop Border (a core option)
+  gives the 240 x 136 alone, the same size on the panel (960 x 544). The defaults.
+- **Controls:** TIC-80's A, B, X and Y are the DS+'s B, A, Y and X (the core's own places:
+  TIC-80's A is the lower button). No Start or Select: TIC-80 has none.
+- **Mouse carts:** the core's Pointer Device is Left Analog here (`HANDHELD_DEFAULTS`; its own
+  default is a real mouse): the stick moves the pointer, R2 is the left button, L2 the right, L
+  slows it. Stick as D-pad stays on, so the stick presses the D-pad too, which a mouse cart
+  doesn't mind. Mouse Cursor draws a pointer for carts that draw none. **Not tried with a stick**
+  (the build machine has none). The core's other choice, Touchscreen, reads libretro's pointer:
+  the bottom panel could be that, a finger on it the mouse over the whole picture, once the
+  player passes touches to a core (it doesn't yet; `nibcase-test --tap` does).
+- **Keyboard carts** can't be typed into.
+- **Saves:** a cart's own (`pmem`, 1 KiB), which the core gives as battery memory: `<game>.srm`.
+  **No save states and no resume point**: what the core serialized was that same 1 KiB, none
+  of the game, so a "state" put nothing back. The package turns them off
+  (`0001-libretro-no-save-states.patch`).
+- **RetroAchievements:** not yet ([retroachievements.md](retroachievements.md)).
 
 ## What every system shares
 

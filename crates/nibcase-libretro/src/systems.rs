@@ -49,6 +49,9 @@ pub enum System {
     /// used): `.p8` text carts and `.p8.png` carts, a PNG picture of the cartridge with the
     /// game hidden in its pixels ([`is_p8_png`]). Its folder is `PICO8`; `PICO` is Sega's.
     Pico8,
+    /// TIC-80, the fantasy computer, by its own libretro core: `.tic` carts. Its folder is
+    /// `TIC80`.
+    Tic80,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -127,6 +130,11 @@ pub const CORES: &[CoreSpec] = &[
         name: "fake08",
         systems: &[System::Pico8],
     },
+    // TIC-80's own core.
+    CoreSpec {
+        name: "tic80",
+        systems: &[System::Tic80],
+    },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
 /// and so does the player without `--core` ([`System::default_core`]). 100; PicoDrive 90, below
@@ -142,16 +150,21 @@ pub fn priority(core: &str) -> i64 {
 }
 /// Core options whose default on the RG DS+ isn't the core's own, by core: (key, value). Each is
 /// measured on the device (docs/validation.md); a value the core doesn't offer is ignored.
-pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[(
-    "ppsspp",
-    &[
-        // nibcase's context is OpenGL ES; there is no Vulkan to try first.
-        ("ppsspp_backend", "opengl"),
-        // The 32 MB PSP-1000, which every UMD game runs on: a state is half the size (the
-        // core's states hold the PSP's memory whole; over 64 MiB they aren't kept).
-        ("ppsspp_psp_model", "psp_1000"),
-    ],
-)];
+pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "ppsspp",
+        &[
+            // nibcase's context is OpenGL ES; there is no Vulkan to try first.
+            ("ppsspp_backend", "opengl"),
+            // The 32 MB PSP-1000, which every UMD game runs on: a state is half the size (the
+            // core's states hold the PSP's memory whole; over 64 MiB they aren't kept).
+            ("ppsspp_psp_model", "psp_1000"),
+        ],
+    ),
+    // A TIC-80 cart that uses the mouse gets the stick as one (R2 and L2 its buttons, L to
+    // slow it): the core's own default is a real mouse, which a handheld hasn't.
+    ("tic80", &[("tic80_pointer_device", "left_analog")]),
+];
 
 /// Core options never shown, in the player's menu or DSlot's, by core: keys, or the start of
 /// keys ending in `*`. PPSSPP's networking (a MAC address and a server's address digit by digit,
@@ -239,7 +252,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -260,6 +273,7 @@ impl System {
         Self::Sega32x,
         Self::Pico,
         Self::Pico8,
+        Self::Tic80,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -287,6 +301,7 @@ impl System {
             Self::Sega32x => "32X",
             Self::Pico => "PICO",
             Self::Pico8 => "PICO8",
+            Self::Tic80 => "TIC80",
         }
     }
     pub fn label(self) -> &'static str {
@@ -311,6 +326,7 @@ impl System {
             Self::Sega32x => "32X",
             Self::Pico => "Pico",
             Self::Pico8 => "PICO-8",
+            Self::Tic80 => "TIC-80",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -343,6 +359,7 @@ impl System {
             // And `.p8.png`, which only its two extensions together name ([`is_p8_png`]): a
             // `.png` alone is a picture.
             Self::Pico8 => &["p8"],
+            Self::Tic80 => &["tic"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -719,6 +736,40 @@ mod tests {
             [System::Pico8]
         );
         assert!(!System::Pico8.achievements() && System::Pico8.bios().is_none());
+    }
+    /// TIC-80: `.tic` carts, zipped or not; the stick is the mouse of carts that use one.
+    #[test]
+    fn tic80_carts() {
+        for name in [
+            "Quest.tic",
+            "Quest.TIC",
+            "Quest.tic.zip",
+            "/Roms/TIC80/Quest.tic",
+        ] {
+            assert_eq!(
+                System::from_rom(Path::new(name)),
+                Some(System::Tic80),
+                "{name}"
+            );
+        }
+        for name in ["Quest.p8", "Quest.png"] {
+            assert_ne!(
+                System::from_rom(Path::new(name)),
+                Some(System::Tic80),
+                "{name}"
+            );
+        }
+        assert_eq!(System::from_id("TIC80"), Some(System::Tic80));
+        assert_eq!(System::Tic80.default_core(), "tic80");
+        assert_eq!(
+            System::of_core(Path::new("tic80_libretro.so")),
+            [System::Tic80]
+        );
+        assert!(!System::Tic80.achievements() && System::Tic80.bios().is_none());
+        assert_eq!(
+            handheld_default("tic80", "tic80_pointer_device"),
+            Some("left_analog")
+        );
     }
     #[test]
     fn a_cores_environment_is_added_to() {

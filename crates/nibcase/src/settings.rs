@@ -33,6 +33,8 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps.
 /// A PICO-8 cart's 128 x 128 is six times its size by whole steps (768 x 768, the top panel's
 /// height) with square pixels, as it is drawn: the defaults, nothing of its own.
+/// A TIC-80 cart's picture is 256 x 144 with the border the core draws round its 240 x 136, four
+/// times its size by whole steps (1024 x 576, the panel's full width): the defaults too.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(

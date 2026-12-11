@@ -19,6 +19,7 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | SG-1000, Disk System, PC Engine CD | not yet | no game with a set to hand |
 | Game & Watch | no | rcheevos 12.4 has no hash rule for `.mgw` units |
 | PICO-8 | no | not a console the service has: rcheevos 12.4 has no id for it (`RC_CONSOLE_PICO`, 68, is Sega's Pico) and no hash rule for `.p8` or `.p8.png` |
+| TIC-80 | not yet | no session can start: nib-cheevos doesn't name the console yet. rcheevos' side and the core's memory were read ([below](#the-fantasy-consoles-and-the-arduboy)) |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
 DSlot description leaves it out. The memory and hashing are rcheevos' for every system, so the
@@ -109,3 +110,23 @@ service refused. A UMD is identified by rhash's rule, its `PARAM.SFO` and `EBOOT
 a CSO (nib-cheevos' CSO reader) or a DVD CHD (its CHD reader); a PSN download by its whole
 `EBOOT.PBP`. rcheevos' only rule for PPSSPP is that cheats be off: the option is hidden. The core
 has RetroAchievements of its own built in, unused: nibcase's session is the one signed in.
+
+## The fantasy consoles and the Arduboy
+
+None earns yet, and none is in `System::achievements`. What was checked (2026-12-11; rcheevos
+12.4 as nibkit vendors it), by reading rcheevos and each core's source: no session could be
+started to see `rc_libretro` map the memory, because nib-cheevos' `hash::CONSOLES` has no entry
+for these folders, so `hash::console_id` gives nibcase no console and DSlot's shelf looks
+nothing up. That list is nibkit's to change.
+
+- **PICO-8** is not a console the service has: rcheevos has no id for it (`RC_CONSOLE_PICO`,
+  68, is Sega's Pico) and no hash rule for `.p8` or `.p8.png`. Nothing to do.
+- **TIC-80**: `RC_CONSOLE_TIC80` (65). A cart's hash is the MD5 of its whole file (`.tic`).
+  rcheevos maps 96 KiB at $000000-$017FFF, all of it read from libretro's system RAM (the 1 KiB
+  of persistent memory at $014004 too); the core gives system RAM of 96 KiB (`tic->ram->data`,
+  `TIC_RAM_SIZE`: 16 KiB of video RAM and 80 KiB), which is that layout, and the persistent
+  memory again as save RAM. `rc_libretro.c` rules out no option of the core. Needed in nibkit:
+  `cart("TIC80", 65, "TIC-80", &["tic"])`. Then, on the device, one cart with a set, played to
+  its placard with `NIBCASE_DEBUG=cheevos`: the player's own, from the service's TIC-80 list
+  (TIC-80's demo carts aren't known to it).
+

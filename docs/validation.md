@@ -21,6 +21,7 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | Arcade | MAME's free sets (mamedev.org): Robby Roto, Gridlee, Teeter Torture and 5 more | the core 4.6-7.3 ms average, 11 at worst; no frame over 16.7 | Neo Geo and CPS (BIOS sets, owned games), the button layout, a placard |
 | Mega-CD, 32X, Pico (PicoDrive) | Sonic the Hedgehog and Stalactites through PicoDrive (the Mega Drive and Master System paths); no Mega-CD, 32X or Pico game yet | the core 5.5 ms on average on the DS+ (Sonic; BlastEm 9.7), 4.2 (Stalactites); no frame over 16.7 | a Mega-CD disc with its BIOS, a 32X and a Pico game, a placard through PicoDrive |
 | PICO-8 (FAKE-08) | eight free carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, a long game |
+| TIC-80 | TIC-80's own demo carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, the stick as the mouse, a placard (needs nibkit) |
 
 ## The first SNES release, 2026-10-20
 
@@ -578,3 +579,37 @@ the RG DS+**, and a frame's cost there says nothing about the Cortex-A55, so non
 - **Checks:** `make check` passes (the `pico8_carts_and_their_names` test covers the names,
   `registration.rs` the core's description).
 - **Not checked:** anything on the device; sound by ear; carts that `load()` other carts.
+
+## TIC-80 (2026-12-11)
+
+Built and run in the aarch64 build machine only: **nothing here was run on the RG DS+**, and no
+frame's cost is given. "Runs" means it ran there.
+
+- **Core:** TIC-80 v1.4.1 (b3dbd59; reports `TIC-80 1.4.1 (b3dbd59)`, 60 Hz, 44,100 Hz sound,
+  256 x 144), built from `packaging/cores/tic80/PKGBUILD` with its patch: CMake and Ninja,
+  `MinSizeRel`, `-mcpu=cortex-a55`, every language but Ruby (`BUILD_WITH_RUBY=OFF`; mruby wants
+  rake) and Forth (off in the release's own configuration here). Not in Arch Linux ARM's
+  repositories.
+- **Carts:** TIC-80's own demo carts (MIT, with TIC-80: `demos/`), as the `.tic` files its
+  source carries packed in `build/assets/*.tic.dat`, unpacked here; none committed.
+- **Played** (`nibcase-test --bench <core> <cart> --frames ... --press ...`, frames looked at):
+  Tetris, Quest, Car and P3D run with input; the "Hello World" carts in Lua, JavaScript,
+  MoonScript, Fennel, YueScript, Wren, Squirrel, Python, Janet, Scheme, Gravity, MiniScript and
+  WebAssembly each draw theirs. The Ruby and Forth demos draw nothing (the Forth one logs a Lua
+  syntax error: with no Forth built, the core takes it for Lua). One line, Tetris:
+  `core=TIC-80 version=1.4.1 (b3dbd59) frames=600 fps=60.00000 size=256x144
+  video=02ffa620c6d9b666 audio=3eec405aaa5807a5`.
+- **Sound:** the Music demo is silent until a button starts it; with A pressed at frame 60 the
+  sound's hash differs from the silent run's (`b316b8a212dc763d` against `3eec405aaa5807a5`).
+  Not heard.
+- **Save states:** before the patch `--state-check` passed for carts standing at a title and
+  failed for P3D (`save-state continuation differs: video_match=false`): the core's state is
+  the cart's `pmem` alone. With the patch: `core has no supported save states`, as meant.
+- **In the player** (headless): Tetris for 600 frames exits 0, and on SIGTERM exits 0; the log
+  names the buttons (`B=A A=B X=Y Y=X L=Slow Mouse L2=Mouse Right Click R2=Mouse Left Click`);
+  the saves folder holds `tetris.srm` and no state; the screenshot shows the picture 1024 x 576
+  on the top panel, the bottom panel blank.
+- **Checks:** `make check` passes (`tic80_carts`, `registration.rs`).
+- **Not checked:** anything on the device; the stick as the mouse (no stick on the build
+  machine: only that the option is set and pad carts play the same); sound by ear;
+  RetroAchievements (below, and docs/retroachievements.md).
