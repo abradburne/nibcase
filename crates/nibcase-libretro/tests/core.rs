@@ -157,6 +157,23 @@ fn runtime_choice_survives_redeclared_core_options() {
     assert_eq!(core.value("fixture_format"), Some("8888"));
 }
 
+/// A value the core offered and takes away when it declares its options again (Flycast's
+/// Per-Pixel alpha sorting, once its context is one that can't do it) falls back to the
+/// core's default; the game goes on.
+#[test]
+fn a_choice_the_core_withdraws_falls_back_to_its_default() {
+    let _lock = SERIAL.lock().unwrap();
+    let mut core = Core::open(config()).unwrap();
+    core.load_game(&game(12)).unwrap();
+    core.set_option("fixture_format", "8888").unwrap();
+    core.run(0, [0; 2], false, 50).unwrap();
+    core.run(0, [0; 2], false, 50).unwrap();
+    assert_eq!(core.value("fixture_format"), Some("565"));
+    assert!(core.set_option("fixture_format", "8888").is_err());
+    core.set_option("fixture_format", "1555").unwrap();
+    core.run(0, [0; 2], false, 50).unwrap();
+}
+
 #[test]
 fn rotation_environment_updates_frame_and_display_aspect() {
     let _lock = SERIAL.lock().unwrap();
@@ -253,6 +270,13 @@ fn the_first_port_takes_a_pad_the_core_offers() {
     core.run(0, [0; 2], false, 50).unwrap();
     assert_eq!(core.memory(RETRO_MEMORY_SAVE_RAM)[10], dualshock as u8);
     assert!(core.set_controller(RETRO_DEVICE_MOUSE).is_err());
+    // Every port named, the standard pad in the first (what Flycast waits for).
+    core.plug_one_pad(4);
+    core.run(0, [0; 2], false, 50).unwrap();
+    assert_eq!(
+        core.memory(RETRO_MEMORY_SAVE_RAM)[10],
+        RETRO_DEVICE_JOYPAD as u8
+    );
 }
 
 /// A core's memory map (`SET_MEMORY_MAPS`) is kept as it gave it, its pointers the core's own,

@@ -79,6 +79,10 @@ pub enum System {
     /// BIOS is the player's own, of any of the three models, in `BIOS/neocd/`
     /// ([`System::bios_folder`]).
     NeoGeoCd,
+    /// Sega's Dreamcast: discs as `.chd`, `.gdi` or `.cue` with their tracks, `.cdi`, or an
+    /// `.m3u` listing a game's discs. Its folder is `DC`. The BIOS is the player's own and
+    /// optional (the core has its own, HLE). The core draws with the GPU (OpenGL ES 3).
+    Dreamcast,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -197,6 +201,10 @@ pub const CORES: &[CoreSpec] = &[
         name: "neocd",
         systems: &[System::NeoGeoCd],
     },
+    CoreSpec {
+        name: "flycast",
+        systems: &[System::Dreamcast],
+    },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
 /// and so does the player without `--core` ([`System::default_core`]). 100; PicoDrive 90, below
@@ -277,6 +285,25 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
         &[("neocd_aspect_ratio", "4:3 DAR")],
     ),
 ];
+pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "ppsspp",
+        &[
+            // nibcase's context is OpenGL ES; there is no Vulkan to try first.
+            ("ppsspp_backend", "opengl"),
+            // The 32 MB PSP-1000, which every UMD game runs on: a state is half the size (the
+            // core's states hold the PSP's memory whole; over 64 MiB they aren't kept).
+            ("ppsspp_psp_model", "psp_1000"),
+        ],
+    ),
+    (
+        "flycast",
+        // The memory card in the pad's first slot is the game's own, in its saves folder, as
+        // every system's saves are. The core's default is one card for every game, kept in
+        // its system folder.
+        &[("reicast_per_content_vmus", "VMU A1")],
+    ),
+];
 
 /// Core options never shown, in the player's menu or DSlot's, by core: keys, or the start of
 /// keys ending in `*`. PPSSPP's networking (a MAC address and a server's address digit by digit,
@@ -332,6 +359,50 @@ pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
     // FreeIntv's keypad drawn beside the game and pressed with a pointer: it would be on the
     // top panel, which isn't the touch one, and halve the game's size.
     ("freeintv", &["freeintv_multiscreen_overlay"]),
+];
+/// Flycast's settings for Per-Pixel alpha sorting (which needs OpenGL ES 3.2; the RG DS+ has
+/// 3.1, and the core takes the choice itself away), for the arcade boards it also plays (not
+/// registered here), for light guns (one standard pad is plugged) and for the second to fourth
+/// pads and their memory cards (there is one pad).
+pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
+    (
+        "ppsspp",
+        &[
+            "ppsspp_backend",
+            "ppsspp_cheats",
+            "ppsspp_change_mac_address*",
+            "ppsspp_pro_ad_hoc_server_address*",
+            "ppsspp_change_pro_ad_hoc_server_address",
+            "ppsspp_enable_builtin_pro_ad_hoc_server",
+            "ppsspp_enable_wlan",
+            "ppsspp_wlan_channel",
+            "ppsspp_enable_upnp",
+            "ppsspp_upnp_use_original_port",
+            "ppsspp_port_offset",
+            "ppsspp_forced_first_connect",
+            "ppsspp_minimum_timeout",
+        ],
+    ),
+    (
+        "flycast",
+        &[
+            "reicast_oit_abuffer_size",
+            "reicast_oit_layers",
+            "reicast_allow_service_buttons",
+            "reicast_force_freeplay",
+            "reicast_coin_limit",
+            "reicast_network_output",
+            "reicast_screen_rotation",
+            "reicast_lightgun*",
+            "reicast_show_lightgun_settings",
+            "reicast_device_port2*",
+            "reicast_device_port3*",
+            "reicast_device_port4*",
+            "reicast_vmu2*",
+            "reicast_vmu3*",
+            "reicast_vmu4*",
+        ],
+    ),
 ];
 
 /// Whether a core's option is never shown ([`HIDDEN_OPTIONS`]).
@@ -397,7 +468,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 31] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -428,6 +499,7 @@ impl System {
         Self::SuperGrafx,
         Self::PcFx,
         Self::NeoGeoCd,
+        Self::Dreamcast,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -465,6 +537,7 @@ impl System {
             Self::SuperGrafx => "SGFX",
             Self::PcFx => "PCFX",
             Self::NeoGeoCd => "NEOCD",
+            Self::Dreamcast => "DC",
         }
     }
     pub fn label(self) -> &'static str {
@@ -499,6 +572,7 @@ impl System {
             Self::SuperGrafx => "SuperGrafx",
             Self::PcFx => "PC-FX",
             Self::NeoGeoCd => "Neo Geo CD",
+            Self::Dreamcast => "Dreamcast",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -544,6 +618,8 @@ impl System {
             // .chd and .cue are the other disc systems' too: the folder decides.
             Self::PcFx => &["m3u", "chd", "cue"],
             Self::NeoGeoCd => &["chd", "cue"],
+            // A .gdi lists a GD-ROM's tracks as a .cue lists a CD's; a .cdi is a whole CD.
+            Self::Dreamcast => &["m3u", "chd", "gdi", "cue", "cdi"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -575,7 +651,21 @@ impl System {
                 "PSXONPSP660.bin",
             ],
             Self::PokemonMini => &["bios.min"],
+            // As libretro's Flycast page names it; in `BIOS/dc/` or `BIOS/`
+            // ([`System::bios_folder`]).
+            Self::Dreamcast => &["dc_boot.bin"],
             _ => &[],
+        }
+    }
+    /// The folder in the system folder where its core looks for its BIOS and keeps files of
+    /// its own: Flycast's `dc/`, where it writes the console's flash memory as the games left
+    /// it (`dc_nvmem.bin`) beside the `dc_boot.bin` it reads. The player's `BIOS/` is never
+    /// written to, so such a system gets a system folder of nibcase's, with the player's BIOS
+    /// linked into this folder of it.
+    pub fn bios_folder(self) -> Option<&'static str> {
+        match self {
+            Self::Dreamcast => Some("dc"),
+            _ => None,
         }
     }
     /// Whether its games are sets: archives (`.zip`, `.7z`) the core reads whole, named by the
@@ -591,6 +681,15 @@ impl System {
             _ => None,
         }
     }
+    /// How many ports its core must be told about before it wires the first pad, where it
+    /// waits to be: the Dreamcast's four (Flycast plugs the first pad's memory card, where
+    /// games save, and its rumble pack only then). One pad, in the first; the others empty.
+    pub fn ports_to_name(self) -> Option<u32> {
+        match self {
+            Self::Dreamcast => Some(4),
+            _ => None,
+        }
+    }
     /// Whether its games are discs (never zipped, often several files).
     pub fn discs(self) -> bool {
         matches!(
@@ -601,6 +700,7 @@ impl System {
                 | Self::MegaCd
                 | Self::PcFx
                 | Self::NeoGeoCd
+            Self::PcEngineCd | Self::PlayStation | Self::Psp | Self::MegaCd | Self::Dreamcast
         )
     }
     /// Whether its games earn RetroAchievements in nibcase: DSlot passes the sign-in to a core
@@ -991,6 +1091,11 @@ mod tests {
         assert!(hidden_option("ppsspp", "ppsspp_cheats"));
         assert!(!hidden_option("ppsspp", "ppsspp_internal_resolution"));
         assert!(!hidden_option("snes9x", "ppsspp_cheats"));
+        assert!(hidden_option("flycast", "reicast_vmu3_screen_display"));
+        assert!(hidden_option("flycast", "reicast_lightgun1_crosshair"));
+        assert!(!hidden_option("flycast", "reicast_vmu1_screen_display"));
+        assert!(!hidden_option("flycast", "reicast_vmu_sound"));
+        assert!(!hidden_option("flycast", "reicast_alpha_sorting"));
     }
     #[test]
     fn inference_and_cartridge_scope() {
@@ -1080,6 +1185,42 @@ mod tests {
         assert!(hidden_option("pokemini", "pokemini_rumble_lv"));
         assert!(!hidden_option("pokemini", "pokemini_screen_shake_lv"));
         assert!(!hidden_option("potator", "potator_palette"));
+    }
+    #[test]
+    fn dreamcast_discs_and_the_folder_its_bios_is_in() {
+        // .gdi and .cdi are the Dreamcast's alone; .chd, .cue and .m3u by its folder.
+        for name in [
+            "Coast.gdi",
+            "Coast.CDI",
+            "/Roms/DC/Coast.chd",
+            "/Roms/DC/Coast.cue",
+            "/Roms/DC/Coast.m3u",
+        ] {
+            assert_eq!(
+                System::from_rom(Path::new(name)),
+                Some(System::Dreamcast),
+                "{name}"
+            );
+        }
+        assert_eq!(System::from_id("DC"), Some(System::Dreamcast));
+        assert_eq!(System::Dreamcast.default_core(), "flycast");
+        assert_eq!(
+            System::from_core(Path::new("/usr/lib/libretro/flycast_libretro.so")),
+            Some(System::Dreamcast)
+        );
+        assert!(System::Dreamcast.discs() && !System::Dreamcast.takes(Path::new("Coast.zip")));
+        // The BIOS is optional, and looked for in the core's own folder of the system folder.
+        assert_eq!(System::Dreamcast.bios(), None);
+        assert_eq!(System::Dreamcast.optional_bios(), ["dc_boot.bin"]);
+        assert_eq!(System::Dreamcast.bios_folder(), Some("dc"));
+        assert_eq!(System::PlayStation.bios_folder(), None);
+        assert_eq!(System::Dreamcast.ports_to_name(), Some(4));
+        assert_eq!(System::PlayStation.ports_to_name(), None);
+        // A game's first memory card is its own.
+        assert_eq!(
+            handheld_default("flycast", "reicast_per_content_vmus"),
+            Some("VMU A1")
+        );
     }
     #[test]
     fn arcade_sets_by_their_folder() {

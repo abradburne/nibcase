@@ -59,6 +59,22 @@
   folder of nibcase's so the core never writes to the player's. 4:3, as the arcade Neo Geo.
 - RetroAchievements are not earned for the three yet (docs/retroachievements.md).
 
+
+- **Dreamcast**, through Flycast (`nibcase-flycast`, with Arch Linux ARM's `libretro-flycast`,
+  GPL-2.0): discs in `Roms/DC` as `.chd`, `.gdi`, `.cue`, `.cdi` or an `.m3u` of a game's discs.
+  The second core that draws with the GPU (OpenGL ES 3, depth and stencil). The BIOS
+  (`dc_boot.bin`, in `BIOS/dc/` or `BIOS/`) is optional; the core writes its own files in a
+  system folder of nibcase's, never on a card's `BIOS/`. A game's memory card (VMU) is in its
+  saves folder; the stick is the Dreamcast's, L2 and R2 its triggers; fitted at 4:3. Not yet run
+  on the RG DS+; no RetroAchievements yet (nibkit doesn't know the console).
+- **A pad plugged with every port named** for a core that waits for it: Flycast gave the first
+  pad no memory card until told what was in all four ports.
+- **A choice a core withdraws falls back to its default** instead of stopping the game with
+  "invalid value": Flycast drops Per-Pixel alpha sorting once it sees an OpenGL ES 3.1 context.
+  A value a core never offered is still an error.
+- **EGL and GLES stay loaded** once a core has had a context: Flycast deletes GL buffers from
+  static destructors when its library closes, and crashed on exit in an unloaded libGLdispatch.
+
 ## 0.3.2
 
 - Cargo.lock names the workspace's crates at its version: 0.3.1's still had nibcase-libretro and

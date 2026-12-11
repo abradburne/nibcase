@@ -73,13 +73,16 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// resolution too (256 or 341 pixels across, 240 or 480 lines, its video at others) on a 4:3
 /// television: fitted at the TV's shape, as the PlayStation's. A SuperGrafx game is a PC
 /// Engine's picture: whole steps, square pixels.
+/// A Dreamcast game draws 640 x 480 for a 4:3 television (some menus and 2D games 320 x 240,
+/// and the core's Internal Resolution multiplies either), so it is fitted at the TV's shape,
+/// the panel's own 4:3: 1024 x 768, 1.6 times, smoothly. Its stick is the Dreamcast's.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(
             "scale",
             "Scale",
             &[("integer", "Integer"), ("fit", "Fit")],
-            if matches!(system, "GW" | "PS" | "VECTREX" "PCFX") {
+            if matches!(system, "GW" | "PS" | "VECTREX" "PCFX" "DC") {
                 "fit"
             } else {
                 "integer"
@@ -89,7 +92,7 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "aspect",
             "Aspect",
             &[("square", "Square pixels"), ("tv", "Console TV shape")],
-            if matches!(system, "PS" | "ARCADE" | "A2600" "PCFX" "NEOCD") {
+            if matches!(system, "PS" | "ARCADE" | "A2600" "PCFX" "NEOCD" "DC") {
                 "tv"
             } else {
                 "square"
@@ -122,12 +125,13 @@ pub fn frontend(system: &str) -> Vec<Def> {
         // A Virtual Boy has a second D-pad: the stick is that (layout.rs, `STICKS`).
         // A PSP has an analog stick of its own: the stick is that, and the D-pad the D-pad. So
         // has a Vectrex; an Intellivision's disc has 16 directions, which the stick gives it.
+        // So has a Dreamcast pad.
         Def {
             key: "stick".into(),
             label: "Stick as D-pad".into(),
             kind: Kind::Toggle,
             levels: Levels::CONSOLE_AND_GAME,
-            default: Some((!matches!(system, "PSP" | "VB" Some((!matches!(system, | "INTV" | "VECTREX")).into()),
+            default: Some((!matches!(system, "PSP" | "VB" Some((!matches!(system, | "INTV" | "VECTREX" Some((!matches!(system, | "DC")).into()),
         },
     ];
     if system == "PS" {
@@ -338,7 +342,11 @@ impl Preferences {
                 .get(&option.key)
                 .cloned()
                 .unwrap_or_else(|| value.as_str().unwrap_or(&option.default).into());
-            if core.value(&option.key) != Some(value.as_str()) {
+            // A value the core doesn't offer (any more: Flycast's Per-Pixel alpha sorting on
+            // OpenGL ES 3.1) leaves the core's own choice.
+            if core.value(&option.key) != Some(value.as_str())
+                && option.values.iter().any(|v| v.0 == value)
+            {
                 core.set_option(&option.key, &value)?;
             }
         }

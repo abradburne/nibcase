@@ -562,6 +562,18 @@ impl Core {
         self.call(|a| unsafe { (a.set_controller_port_device)(0, device) });
         Ok(())
     }
+    /// Tells the core what is in each of its first `ports` ports: the standard pad in the
+    /// first, nothing in the others. Most cores assume as much; Flycast gives the first pad
+    /// its memory card and rumble pack only once it has heard about all four.
+    pub fn plug_one_pad(&mut self, ports: u32) {
+        // SAFETY: the live core's own entry point, on its thread.
+        self.call(|a| unsafe {
+            (a.set_controller_port_device)(0, RETRO_DEVICE_JOYPAD);
+            for port in 1..ports {
+                (a.set_controller_port_device)(port, RETRO_DEVICE_NONE);
+            }
+        });
+    }
     /// The disc in the drive and how many the game has, for a game of more than one.
     pub fn discs(&mut self) -> Option<(u32, u32)> {
         let disk = self.ctx.disk?;

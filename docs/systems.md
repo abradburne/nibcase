@@ -42,6 +42,7 @@ game (the Atari 2600 aside); disc systems never do.
 | ColecoVision | `COLECO` | `.col` `.rom` `.bin` | Gearcoleco | GPL-3.0 | `libretro-gearcoleco`, pinned c6412a6 |
 | Intellivision | `INTV` | `.int` `.bin` `.rom` | FreeIntv | GPL-2.0-or-later | `libretro-freeintv`, pinned 23fdc03 |
 | Vectrex | `VECTREX` | `.vec` `.gam` `.bin` | vecx | GPL-3.0; **non-commercial** as built (the Vectrex's system ROM is in it) | `libretro-vecx`, pinned dccff54 |
+| Dreamcast | `DC` | `.chd` `.gdi` (+ its tracks) `.cue` (+ tracks) `.cdi` `.m3u` | Flycast | GPL-2.0 | `libretro-flycast` (Arch Linux ARM) |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
@@ -51,6 +52,7 @@ Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-stella`, `nibcase-prosystem`), which depends on the core's and registers it with DSlot: an alpm hook
 `nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-gearcoleco`, `nibcase-freeintv`, `nibcase-vecx`), which depends on the core's and registers it with DSlot: an alpm hook
 `nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-beetle-supergrafx`, `nibcase-beetle-pcfx`, `nibcase-neocd`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-flycast`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -78,6 +80,8 @@ anywhere else the Mega Drive's; `.a26` and `.a78` are theirs wherever they are.
 `.bin` and `.rom` are ColecoVision's, Intellivision's and Vectrex's as well, by the folder.
 the PSP too: the folder decides which, as it does for the PC-FX's and the Neo Geo CD's discs,
 and for a SuperGrafx card named `.pce`. A Pico cart is a Mega Drive dump, known by its folder too.
+the PSP too, and all three and `.m3u` to the Dreamcast: the folder decides which (`.gdi` and
+`.cdi` are the Dreamcast's alone). A Pico cart is a Mega Drive dump, known by its folder too.
 
 **PicoDrive** is the Mega Drive's default (its description's priority 90, BlastEm's 80): on the
 RG DS+ it takes about half BlastEm's time a frame (Sonic 5.5 ms against 9.7, BlastEm now and then
@@ -116,10 +120,11 @@ card (`/mnt/roms/BIOS` or the second card's); nibcase uses the card that has the
 | `PSXONPSP660.bin` | PlayStation | No | `c53ca5908936d412331790f4426c6c33` | |
 | `bios.min` | Pokémon Mini | No | `1e4fb124a3a886865acb574f388c803d` | Without it the core's own free BIOS (FreeBIOS) plays, and the menu says which file to add. |
 | `7800 BIOS (U).rom` | Atari 7800 | No | `0763f1ffb006ddbe32e52d497ee848ae` | Not needed and not looked for by nibcase: the core loads it when it is in the first card's `BIOS/` (`7800 BIOS (E).rom` for a PAL cart) and starts the cart directly when it isn't. Not tried here. |
+| `dc_boot.bin` | Dreamcast | No | `e10c53c2f8b90bab96ead2d368858623` | In `BIOS/dc/` (as Flycast's own documentation lays it out) or `BIOS/`. Without it the core's own (HLE) starts the game directly, and the menu says which file to add. |
 
 A system whose BIOS is required doesn't start without it, and says which file is missing and
 where it looked ; the Intellivision, which needs two, names each one missing. Fast, looked. Checksums are libretro's documentation's (the Handy, Beetle PCE Fast and PCSX
-ReARMed and PokeMini and ProSystem ; Gearcoleco's and FreeIntv's three above PC-FX and PCSX pages) and, for `disksys.rom`, the player's checked file.
+ReARMed and PokeMini and ProSystem ; Gearcoleco's and FreeIntv's three above PC-FX and PCSX and Flycast pages) and, for `disksys.rom`, the player's checked file.
 
 ## Notes by system
 
@@ -389,6 +394,54 @@ options. A, B, Select and Start are the console's.
 - **Overlays**, the coloured sheets over the tube that came with each game, aren't drawn.
   They would be pictures the player supplies (none is free to distribute), blended over the
   top panel after the game's frame.
+
+### Dreamcast
+
+- **Discs:** `.chd`, `.gdi` with its tracks (`.bin`, `.raw`), `.cue` with its tracks, `.cdi`;
+  never zipped. A game of several discs is an `.m3u` listing them, as the PlayStation's, and gets
+  the Play page's **Disc** row.
+- **BIOS:** optional (table above): `dc_boot.bin`, in `BIOS/dc/` or `BIOS/`. Without it the
+  core's HLE BIOS starts the game directly, with a note in the menu. This Flycast reads no
+  `dc_flash.bin`; it makes the console's flash memory itself, from its Region, Language and
+  Broadcast Standard options.
+- **A system folder of nibcase's.** Flycast writes beside the BIOS it reads: `dc/dc_nvmem.bin`
+  (the flash memory as games left it) and `dc/data/`. So its system folder is
+  `~/.local/share/nibcase/DC/`, with the player's `dc_boot.bin` linked into `dc/`
+  (`System::bios_folder`, `link_player_bios`); a card's `BIOS/` is only read. `--bios DIR` is
+  given to the core as it is.
+- **Memory card:** the VMU in the pad's first slot is the game's own, in its saves folder, named
+  by the disc's product number (`T0001.A1.bin`): Per-Game VMUs is **VMU A1** by default here
+  (`HANDHELD_DEFAULTS`; the core's default is one card for every game, in its system folder). A
+  rumble pack sits in the second slot. The VMU's own screen can be drawn over the picture (the
+  core's VMU Screen 1 options); it isn't on the bottom panel yet.
+- **The pad is plugged with every port named** (`System::ports_to_name`, `Core::plug_one_pad`):
+  Flycast gives the first pad its memory card and rumble pack only once it has been told what is
+  in all four ports, the standard pad in the first and nothing in the others. Until nibcase did,
+  a game had no memory card at all.
+- **The GPU:** the second core that draws with it. It asks for an OpenGL ES 3 context
+  (`RETRO_HW_CONTEXT_OPENGLES3`, version 3.0) with depth and stencil, its frames the GL way up:
+  what the path built for PPSSPP makes. Mesa's EGL and GLES libraries now stay loaded once a
+  core has had a context: Flycast's static destructors delete its buffers when its library is
+  closed, after the context has gone, and crashed in an unloaded libGLdispatch.
+- **Screen:** 640 x 480 (320 x 240 for some menus and 2D games) at the television's 4:3,
+  fitted to the panel: 1024 x 768, smoothly scaled. Internal Resolution is the core's 640x480;
+  1280x960 draws twice the pixels for the same picture.
+- **Alpha Sorting:** Per-Triangle, the core's default. Per-Pixel needs OpenGL ES 3.2 (the
+  RG DS+'s Mali-G52 has 3.1 on Panfrost): once the core sees the context it declares its options
+  again without that choice, and nibcase then falls back to the core's default rather than
+  refuse to start (a choice a core withdraws; one it never offered is still an error).
+- **Threaded Rendering** is on, the core's default: the Dreamcast runs on a thread of the
+  core's while `retro_run` draws. A state then continues with the same picture and the same
+  sound, in frames of other lengths; with it off it continues identically (`--state-check`).
+- **Controls:** face buttons by position (B the Dreamcast's A, A its B, Y its X, X its Y),
+  Start, the D-pad, the stick as the analog stick (Stick as D-pad is off by default for the
+  Dreamcast), L2 and R2 as the triggers. nibcase reports the triggers as buttons, and the core
+  takes a pressed one as fully down.
+- **Hidden options** (`HIDDEN_OPTIONS`): Per-Pixel sorting's two settings, the arcade boards'
+  (service buttons, free play, coins, screen orientation, broadcast outputs), light guns, and
+  the second to fourth pads' slots and VMU screens. 53 of the core's 90 options are shown.
+- **Not registered:** the arcade boards Flycast also plays (NAOMI, NAOMI 2, Atomiswave,
+  System SP).
 
 ## What every system shares
 

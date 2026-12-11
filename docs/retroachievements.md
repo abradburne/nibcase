@@ -223,3 +223,30 @@ and `NEOCD` as 56 (discs). After that, each system needs one game with a set pla
 placard on the device with `NIBCASE_DEBUG=cheevos` (for the SuperGrafx one of its own games, which use the
 memory past the PC Engine's 8 KiB; any PC-FX and Neo Geo CD game the service knows), the memory lines
 checked against the above, and then the system added to `System::achievements`.
+
+## The Dreamcast
+
+Not declared: the Dreamcast earns nothing yet, and can't until nibkit knows the console.
+Checked on 2026-12-11, in rcheevos as nib-cheevos vendors it (nibkit v0.4.1, the tag nibcase
+builds against) and in an aarch64 VM:
+
+- **The console:** `RC_CONSOLE_DREAMCAST` (40). Its memory is one region, 16 MiB of system RAM
+  at the service's $000000 (the console's $0C000000). Flycast gives exactly that by memory id
+  (`RETRO_MEMORY_SYSTEM_RAM`, 16 MiB; it sets no memory map), so rcheevos' map over the core's
+  should need nothing new. Not seen mapped: a session can't start (below).
+- **The hash** (`rc_hash_dreamcast`): the first 256 bytes of `IP.BIN`, from track 3 of a GD-ROM
+  or the first data track of a MIL-CD, then the boot file it names (`1ST_READ.BIN`), whole.
+  rhash reads the tracks of a `.gdi` and a `.cue` itself. It has **no reader for `.cdi`**: a
+  `.cdi` can't be identified, by any frontend. A **`.chd` needs nib-cheevos' CHD reader, which
+  leaves GD-ROMs out** (`chd.rs`: "Not here: ... GD-ROMs"): a GD-ROM CHD's tracks are `CHGD`
+  entries, and its high-density area starts at sector 45000.
+- **What stops it first:** nib-cheevos' `hash::CONSOLES` has no `DC`, so `console_id("DC")` is
+  none and nibcase logs "DC has no RetroAchievements console" before anything else.
+- **rcheevos' rule for Flycast** (`rc_libretro`): SH4 CPU under/overclock below 200 is not
+  allowed. nibcase leaves it at the core's 200.
+
+**It needs, in nibkit:** `DC` in `hash::CONSOLES` (id 40; `gdi`, `cue`, `chd`, `m3u`; a disc
+console) and GD-ROM tracks in the CHD reader. **Then, on the DS+:** a Dreamcast game with a set,
+as a `.gdi` or `.chd` (not a `.cdi`), played to its placard with `NIBCASE_DEBUG=cheevos`, before
+`System::achievements` declares it.
+
