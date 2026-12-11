@@ -30,14 +30,14 @@ licences.
 | PSP | `Roms/PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP (OpenGL ES) | |
 | Arcade | `Roms/ARCADE` | a set: `.zip` `.7z` (`mslug.zip`) | FinalBurn Neo (**non-commercial licence**) | a board's BIOS set (`neogeo.zip`), where its games need one |
 | Virtual Boy | `Roms/VB` | `.vb` `.vboy` | Beetle VB | |
-| Pokémon Mini | `Roms/POKEMINI` | `.min` | PokeMini | `bios.min`, optional |
+| Pokémon Mini | `Roms/POKE` | `.min` | PokeMini | `bios.min`, optional |
 | Watara Supervision | `Roms/SUPERVISION` | `.sv` `.bin` | Potator | |
 | Atari 2600 | `Roms/A2600` | `.a26` `.bin` | Stella | |
 | Atari 7800 | `Roms/A7800` | `.a78` `.bin` | ProSystem | `7800 BIOS (U).rom`, optional |
 | ColecoVision | `Roms/COLECO` | `.col` `.rom` `.bin` | Gearcoleco | `colecovision.rom`, required |
 | Intellivision | `Roms/INTV` | `.int` `.bin` `.rom` | FreeIntv | `exec.bin` and `grom.bin`, both required |
 | Vectrex | `Roms/VECTREX` | `.vec` `.gam` `.bin` | vecx (**non-commercial**: the Vectrex's system ROM is built in) | |
-| Dreamcast | `Roms/DC` | `.chd` `.gdi` `.cue` `.cdi` `.m3u` | Flycast (OpenGL ES) | `dc_boot.bin`, optional |
+| Dreamcast | `Roms/DREAMCAST` | `.chd` `.gdi` `.cue` `.cdi` `.m3u` | Flycast (OpenGL ES) | `dc_boot.bin`, optional |
 | Saturn (**not yet measured on the RG DS+**) | `Roms/SATURN` | `.chd` `.cue` `.m3u` | Yabause, or YabaSanshiro (OpenGL ES) | `saturn_bios.bin`, `sega_101.bin` or `mpr-17933.bin`: optional for Yabause, required by YabaSanshiro |
 
 Cartridges may also be a `.zip` holding one game; discs never are.

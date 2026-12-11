@@ -5,7 +5,7 @@
 - **Virtual Boy, Pokémon Mini and Watara Supervision**, through Beetle VB (`nibcase-beetle-vb`,
   GPL-2.0), PokeMini (`nibcase-pokemini`, GPL-3.0) and Potator (`nibcase-potator`, public
   domain), each core built pinned (`packaging/cores/`). `Roms/VB` (`.vb`, `.vboy`),
-  `Roms/POKEMINI` (`.min`) and `Roms/SUPERVISION` (`.sv`, and `.bin` there).
+  `Roms/POKE` (`.min`) and `Roms/SUPERVISION` (`.sv`, and `.bin` there).
   - The Virtual Boy's picture is the console's red on black, one eye's, flat (the core's own
     defaults), twice its size. Its second D-pad is the stick: Stick as D-pad is off by default
     for it, and the buttons the core had that D-pad on (L2, R2) press nothing.
@@ -61,7 +61,7 @@
 
 
 - **Dreamcast**, through Flycast (`nibcase-flycast`, with Arch Linux ARM's `libretro-flycast`,
-  GPL-2.0): discs in `Roms/DC` as `.chd`, `.gdi`, `.cue`, `.cdi` or an `.m3u` of a game's discs.
+  GPL-2.0): discs in `Roms/DREAMCAST` as `.chd`, `.gdi`, `.cue`, `.cdi` or an `.m3u` of a game's discs.
   The second core that draws with the GPU (OpenGL ES 3, depth and stencil). The BIOS
   (`dc_boot.bin`, in `BIOS/dc/` or `BIOS/`) is optional; the core writes its own files in a
   system folder of nibcase's, never on a card's `BIOS/`. A game's memory card (VMU) is in its

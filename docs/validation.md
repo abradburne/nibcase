@@ -560,7 +560,7 @@ one. "Runs" below means it ran there.
   (gus33000, MIT); Supervision, cc65's `samples/supervision/hello.c` and an original pad test
   (a block for each pad bit, a bar moving every frame, a tone while A is held), both built with
   cc65's `-t supervision`. No Supervision homebrew game was found to download.
-- **`nibcase-test --describe`**: each description names its one system (`VB`, `POKEMINI`,
+- **`nibcase-test --describe`**: each description names its one system (`VB`, `POKE`,
   `SUPERVISION`), priority 100, no `[achievements]`. Beetle VB: 6 of its 8 options (VR and Right
   analog to digital hidden). PokeMini: 12 of 13 (Controller Rumble Level hidden), Video Scale's
   default 5x. Potator: its 4.
@@ -793,11 +793,11 @@ runs; nothing here says how fast the Cortex-A55 and the Mali-G52 play a Dreamcas
 - **The context it asks for:** `RETRO_HW_CONTEXT_OPENGLES3`, version 3.0, depth and stencil,
   bottom-left origin, no cached context. nibcase made "OpenGL ES 3.1 Mesa 26.2.4" and the core
   logged "OpenGL ES version 3.1" and "glBlitFramebuffer test successful".
-- **Frames arrive:** `nibcase-test --bench flycast_libretro.so "Roms/DC/240p Test Suite.cdi"
+- **Frames arrive:** `nibcase-test --bench flycast_libretro.so "Roms/DREAMCAST/240p Test Suite.cdi"
   --frames 1800`: `frames=1800 fps=59.82663 size=320x240 video=fa26d35d0a79f111 p50_ms=2.3273
   p99_ms=8.0124` (the suite's menu is 240p; the picture is its menu, right way up, in its
   colours). With Internal Resolution 1280x960 the frame is 640 x 480. The player with SDL's
-  dummy drivers (`nibcase --core ... --system DC --frames 600 --screenshot`) draws the same
+  dummy drivers (`nibcase --core ... --system DREAMCAST --frames 600 --screenshot`) draws the same
   menu fitted to the top panel's 1024 x 768, the bottom panel blank, and exits 0.
 - **Without a BIOS:** "Did not load BIOS, using reios" and the notice "No Dreamcast BIOS in
   BIOS/ on a card: playing with the core's own. Add dc_boot.bin for the best results". A link to
@@ -805,7 +805,7 @@ runs; nothing here says how fast the Cortex-A55 and the Mali-G52 play a Dreamcas
   .../dc/dc_boot.bin as bootrom") and the file behind it was unchanged after the run (sha256
   before and after). No real BIOS was run. A file named another way (`DC_BOOT.BIN`) is linked
   as `dc_boot.bin`; Flycast's other name for it, `dc_bios.bin`, is not looked for.
-- **The system folder:** the core made `~/.local/share/nibcase/DC/dc/data/` and
+- **The system folder:** the core made `~/.local/share/nibcase/DREAMCAST/dc/data/` and
   `dc/dc_nvmem.bin` there; nothing was written to the cards' side.
 - **Memory card:** before the pad was plugged with all four ports named, no VMU existed at all
   (no file, no device). With it: "Initialising empty VMU A1" and `T0001.A1.bin` (131,072 bytes)
@@ -839,7 +839,7 @@ runs; nothing here says how fast the Cortex-A55 and the Mali-G52 play a Dreamcas
   `cubevfpu.prx`, 1500 frames): `size=480x270`, exit 0.
 - **Not checked in the player:** Back, the menu, and a state saved and loaded from it (the
   player takes no scripted presses; `nibcase-test` covered presses and states).
-- **The description:** `nibcase-test --describe`: `[systems] DC`, priority 100, 53 options,
+- **The description:** `nibcase-test --describe`: `[systems] DREAMCAST`, priority 100, 53 options,
   Per-Game VMUs defaulting to "VMU A1", no `[achievements]`.
 - **RetroAchievements: not declared.** See [RetroAchievements](retroachievements.md).
 
@@ -848,15 +848,15 @@ runs; nothing here says how fast the Cortex-A55 and the Mali-G52 play a Dreamcas
 1. `nib battery`; `pgrep dsperate`; take the device lock.
 2. Install `libretro-flycast` (pacman, with `libretro-core-info`, `libglvnd` and `libgomp` if
    they aren't there), then this branch's `nibcase` and `nibcase-flycast`. The hook should write
-   `/usr/share/dslot/emulators/nibcase-flycast.toml` with `[systems] DC`.
+   `/usr/share/dslot/emulators/nibcase-flycast.toml` with `[systems] DREAMCAST`.
 3. `NIBCASE_DEBUG=frames nibcase-test --bench /usr/lib/libretro/flycast_libretro.so GAME
-   --system DC --frames 3600` with a real game, saves and system folder in `/tmp`: the log should
+   --system DREAMCAST --frames 3600` with a real game, saves and system folder in `/tmp`: the log should
    name Panfrost and "OpenGL ES 3.1", and p50 / p99 against 16.7 ms decide whether it is playable
    at 640x480. `nibcase-test` reads every frame back (about 10 ms a frame on Panfrost at PSP
    sizes), so judge speed in the player, where frames are copied on the GPU.
 4. In the player from DSlot: the picture fills the top panel at 4:3; Back opens the menu; a
    state saves and loads; Menu quits and the game resumes; a save made in a game is in
-   `Saves/DC/<game>/<product>.A1.bin` and is there after a restart; L2 / R2 and the stick work.
+   `Saves/DREAMCAST/<game>/<product>.A1.bin` and is there after a restart; L2 / R2 and the stick work.
 5. If it is too slow, try in this order and write down each: Alpha Sorting Per-Strip, Frame
    Skipping / Auto Skip Frame, Anisotropic Filtering off (the core's default is 4), Mipmapping
    off, Delay Frame Swapping, then a pinned build of the core for the Cortex-A55 with LTO as

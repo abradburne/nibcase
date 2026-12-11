@@ -2,7 +2,7 @@
 
 The core is a separate package, `libretro-pokemini`, built from this directory's PKGBUILD at a
 pinned commit (GPL-3.0). Installing it with `nibcase-pokemini` registers its options with DSlot
-for Pokémon Mini games: `.min` or a `.zip` holding one, in `Roms/POKEMINI`. No ROMs or firmware
+for Pokémon Mini games: `.min` or a `.zip` holding one, in `Roms/POKE`. No ROMs or firmware
 are distributed.
 
 - **BIOS:** optional. With none, the core's own (the free FreeBIOS it carries) plays; nibcase

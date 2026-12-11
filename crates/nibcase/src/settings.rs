@@ -84,7 +84,10 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "scale",
             "Scale",
             &[("integer", "Integer"), ("fit", "Fit")],
-            if matches!(system, "GW" | "PS" | "VECTREX" "PCFX" "DC" "SATURN") {
+            if matches!(
+                system,
+                "GW" | "PS" | "VECTREX" | "PCFX" | "DREAMCAST" | "SATURN"
+            ) {
                 "fit"
             } else {
                 "integer"
@@ -94,7 +97,10 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "aspect",
             "Aspect",
             &[("square", "Square pixels"), ("tv", "Console TV shape")],
-            if matches!(system, "PS" | "ARCADE" | "A2600" "PCFX" "NEOCD" "DC" "SATURN") {
+            if matches!(
+                system,
+                "PS" | "ARCADE" | "A2600" | "PCFX" | "NEOCD" | "DREAMCAST" | "SATURN"
+            ) {
                 "tv"
             } else {
                 "square"
@@ -123,7 +129,6 @@ pub fn frontend(system: &str) -> Vec<Def> {
             levels: Levels::CONSOLE_AND_GAME,
             default: Some(true.into()),
         },
-        // A PSP has an analog stick of its own: the stick is that, and the D-pad the D-pad.
         // A Virtual Boy has a second D-pad: the stick is that (layout.rs, `STICKS`).
         // A PSP has an analog stick of its own: the stick is that, and the D-pad the D-pad. So
         // has a Vectrex; an Intellivision's disc has 16 directions, which the stick gives it.
@@ -133,7 +138,9 @@ pub fn frontend(system: &str) -> Vec<Def> {
             label: "Stick as D-pad".into(),
             kind: Kind::Toggle,
             levels: Levels::CONSOLE_AND_GAME,
-            default: Some((!matches!(system, "PSP" | "VB" Some((!matches!(system, | "INTV" | "VECTREX" Some((!matches!(system, | "DC")).into()),
+            default: Some(
+                (!matches!(system, "PSP" | "VB" | "INTV" | "VECTREX" | "DREAMCAST")).into(),
+            ),
         },
     ];
     if system == "PS" {
@@ -444,10 +451,10 @@ mod tests {
                 .and_then(|d| d.default)
         };
         assert_eq!(default("VB", "stick"), Some(false.into()));
-        for system in ["POKEMINI", "SUPERVISION", "SFC"] {
+        for system in ["POKE", "SUPERVISION", "SFC"] {
             assert_eq!(default(system, "stick"), Some(true.into()), "{system}");
         }
-        for system in ["VB", "POKEMINI", "SUPERVISION"] {
+        for system in ["VB", "POKE", "SUPERVISION"] {
             assert_eq!(default(system, "scale"), Some("integer".into()), "{system}");
             assert_eq!(default(system, "aspect"), Some("square".into()), "{system}");
         }

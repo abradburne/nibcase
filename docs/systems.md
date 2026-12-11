@@ -35,14 +35,14 @@ game (the Atari 2600 aside); disc systems never do.
 | PSP | `PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP | GPL-2.0-or-later | `libretro-ppsspp-nibos`, release v1.20.4 |
 | Arcade | `ARCADE` | a set: `.zip` `.7z` | FinalBurn Neo | **Non-commercial** (FB Neo licence) | `libretro-fbneo`, pinned d15071a |
 | Virtual Boy | `VB` | `.vb` `.vboy` | Beetle VB | GPL-2.0 | `libretro-beetle-vb`, pinned 3d8052c |
-| Pokémon Mini | `POKEMINI` | `.min` | PokeMini | GPL-3.0 | `libretro-pokemini`, pinned 132111b |
+| Pokémon Mini | `POKE` | `.min` | PokeMini | GPL-3.0 | `libretro-pokemini`, pinned 132111b |
 | Watara Supervision | `SUPERVISION` | `.sv` `.bin` | Potator | Public domain (Unlicense) | `libretro-potator`, pinned 227c5f6 |
 | Atari 2600 | `A2600` | `.a26` `.bin` | Stella | GPL-2.0-or-later | `libretro-stella`, pinned c4016ea (Stella 7.0c) |
 | Atari 7800 | `A7800` | `.a78` `.bin` | ProSystem | GPL-2.0-or-later | `libretro-prosystem`, pinned 8a88014 |
 | ColecoVision | `COLECO` | `.col` `.rom` `.bin` | Gearcoleco | GPL-3.0 | `libretro-gearcoleco`, pinned c6412a6 |
 | Intellivision | `INTV` | `.int` `.bin` `.rom` | FreeIntv | GPL-2.0-or-later | `libretro-freeintv`, pinned 23fdc03 |
 | Vectrex | `VECTREX` | `.vec` `.gam` `.bin` | vecx | GPL-3.0; **non-commercial** as built (the Vectrex's system ROM is in it) | `libretro-vecx`, pinned dccff54 |
-| Dreamcast | `DC` | `.chd` `.gdi` (+ its tracks) `.cue` (+ tracks) `.cdi` `.m3u` | Flycast | GPL-2.0 | `libretro-flycast` (Arch Linux ARM) |
+| Dreamcast | `DREAMCAST` | `.chd` `.gdi` (+ its tracks) `.cue` (+ tracks) `.cdi` `.m3u` | Flycast | GPL-2.0 | `libretro-flycast` (Arch Linux ARM) |
 | Saturn | `SATURN` | `.chd` `.cue` (+ its tracks) `.m3u` | Yabause or YabaSanshiro: **candidates, not yet measured on the RG DS+** | GPL-2.0-or-later, both (YabaSanshiro's tree also holds an EULA file: its notes) | `libretro-yabause` (Arch Linux ARM); `libretro-yabasanshiro`, pinned 10f50ef |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
@@ -411,7 +411,7 @@ options. A, B, Select and Start are the console's.
   Broadcast Standard options.
 - **A system folder of nibcase's.** Flycast writes beside the BIOS it reads: `dc/dc_nvmem.bin`
   (the flash memory as games left it) and `dc/data/`. So its system folder is
-  `~/.local/share/nibcase/DC/`, with the player's `dc_boot.bin` linked into `dc/`
+  `~/.local/share/nibcase/DREAMCAST/`, with the player's `dc_boot.bin` linked into `dc/`
   (`System::bios_folder`, `link_player_bios`); a card's `BIOS/` is only read. `--bios DIR` is
   given to the core as it is.
 - **Memory card:** the VMU in the pad's first slot is the game's own, in its saves folder, named

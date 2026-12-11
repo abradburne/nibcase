@@ -187,9 +187,9 @@ build machine; rcheevos 12.4 as nibkit vendors it):
   | Watara Supervision | $0000 system RAM 8 KiB, $2000 registers 8 KiB, $4000 video RAM 8 KiB | Potator, a memory map: $0000, $2000 and $4000, 8 KiB each, and the ROM at $8000; no memory ids |
 
 - **What is missing is in nibkit**: nib-cheevos' `hash::CONSOLES` names the consoles nibOS plays
-  by their folders, and has no `VB`, `POKEMINI` or `SUPERVISION`. nibcase asks it for the
+  by their folders, and has no `VB`, `POKE` or `SUPERVISION`. nibcase asks it for the
   console's id (`hash::console_id`) and gets none, so no session starts, and DSlot's shelf
-  doesn't look these games up. Three entries would do it: `VB` 28 (`vb`, `vboy`), `POKEMINI`
+  doesn't look these games up. Three entries would do it: `VB` 28 (`vb`, `vboy`), `POKE`
   24 (`min`), `SUPERVISION` 63 (`sv`, `bin`). `NIBCASE_DEBUG=cheevos` therefore shows nothing
   for these systems yet.
 - **Then, on the device**, one game with a set each, played to its placard with
@@ -241,12 +241,12 @@ builds against) and in an aarch64 VM:
   `.cdi` can't be identified, by any frontend. A **`.chd` needs nib-cheevos' CHD reader, which
   leaves GD-ROMs out** (`chd.rs`: "Not here: ... GD-ROMs"): a GD-ROM CHD's tracks are `CHGD`
   entries, and its high-density area starts at sector 45000.
-- **What stops it first:** nib-cheevos' `hash::CONSOLES` has no `DC`, so `console_id("DC")` is
-  none and nibcase logs "DC has no RetroAchievements console" before anything else.
+- **What stops it first:** nib-cheevos' `hash::CONSOLES` has no `DREAMCAST`, so `console_id("DREAMCAST")` is
+  none and nibcase logs "DREAMCAST has no RetroAchievements console" before anything else.
 - **rcheevos' rule for Flycast** (`rc_libretro`): SH4 CPU under/overclock below 200 is not
   allowed. nibcase leaves it at the core's 200.
 
-**It needs, in nibkit:** `DC` in `hash::CONSOLES` (id 40; `gdi`, `cue`, `chd`, `m3u`; a disc
+**It needs, in nibkit:** `DREAMCAST` in `hash::CONSOLES` (id 40; `gdi`, `cue`, `chd`, `m3u`; a disc
 console) and GD-ROM tracks in the CHD reader. **Then, on the DS+:** a Dreamcast game with a set,
 as a `.gdi` or `.chd` (not a `.cdi`), played to its placard with `NIBCASE_DEBUG=cheevos`, before
 `System::achievements` declares it.

@@ -196,9 +196,13 @@ fn run() -> Result<(), String> {
     // folder of nibcase's for it; one that reads its BIOS from a folder of its own under the
     // system folder and writes there too (NeoCD) a folder of nibcase's with links to the
     // player's files; the others the BIOS folder on the cards.
+    // A core that writes beside the BIOS it reads (Flycast) gets a folder of nibcase's too,
+    // with the player's BIOS linked in: the cards' BIOS/ is never written to.
     let own_folder = System::from_id(&args.system).and_then(|s| Some((s, s.bios_folder()?)));
+    let own_bios_folder = own_folder.map(|(_, folder)| folder);
     let bios = match (args.bios.as_deref(), core_files(&args.system), own_folder) {
-        (explicit, _, Some((system, folder))) => bios_folder(
+        // A BIOS it can't start without, in a folder of its own (NeoCD).
+        (explicit, _, Some((system, folder))) if !system.bios_one_of().is_empty() => bios_folder(
             explicit,
             &nibkit::paths::rom_roots(),
             system,
@@ -208,16 +212,11 @@ fn run() -> Result<(), String> {
                 .join(&args.system),
         )?,
         (None, Some(files), _) => files.link(
-    // A core that writes beside the BIOS it reads (Flycast) gets a folder of nibcase's too,
-    // with the player's BIOS linked in: the cards' BIOS/ is never written to.
-    let bios_folder = System::from_id(&args.system).and_then(System::bios_folder);
-    let bios = match (args.bios.as_deref(), core_files(&args.system), bios_folder) {
-        (None, Some(files), _) => files.link(
             &nibkit::paths::AppDirs::new("nibcase")
                 .data
                 .join(&args.system),
         )?,
-        (None, None, Some(folder)) => link_player_bios(
+        (None, None, Some((_, folder))) => link_player_bios(
             &card_bios(&nibkit::paths::rom_roots()),
             folder,
             System::from_id(&args.system).map_or(&[][..], System::optional_bios),
@@ -294,7 +293,7 @@ fn run() -> Result<(), String> {
     if let Some(system) = System::from_id(&args.system) {
         let optional = system.optional_bios();
         // Where the core looks, and where the player puts the file.
-        let (at, said) = match bios_folder {
+        let (at, said) = match own_bios_folder {
             Some(folder) if args.bios.is_none() => (bios.join(folder), "BIOS/ on a card".into()),
             Some(folder) => (bios.join(folder), bios.join(folder).display().to_string()),
             None => (bios.clone(), bios.display().to_string()),
@@ -1894,7 +1893,7 @@ mod tests {
         // The Dreamcast's core writes beside its BIOS: the player's is linked into a folder of
         // nibcase's, from BIOS/dc/ or BIOS/ on either card, and never written beside.
         let cards = [temp.join("card1/BIOS"), temp.join("card2/BIOS")];
-        let system = temp.join("data/DC");
+        let system = temp.join("data/DREAMCAST");
         let link = system.join("dc/dc_boot.bin");
         assert_eq!(
             link_player_bios(&cards, "dc", &["dc_boot.bin"], &system).unwrap(),

@@ -24,6 +24,17 @@ pub struct Table {
 /// and R3, buttons the DS+ doesn't have, on X (Color) and Y (Black/White); Y was the Booster
 /// Grip's second button, which gives way. Fire, Select, Reset and the difficulty switches (L and
 /// R their A, L2 and R2 their B) stay where the core has them.
+///
+/// PC-FX: the pad's lower row, III, II and I, along the DS+'s left,
+/// bottom and right face buttons, and its upper row, IV, V and VI, on X, L and R (Beetle PC-FX
+/// puts III on X and IV on Y, which breaks the row).
+///
+/// Saturn: its pad is the Mega Drive's six-button pad with two shoulder buttons, so it is laid
+/// out the same way, and a Sega game's buttons are where they are for the Mega Drive: A, B, C
+/// (the row nearly every game plays with) on Y, B and A, X, Y, Z on X, L and R, and the pad's
+/// own L and R on L2 and R2. The cores put A and B on the DS+'s B and A, X and Y on Y and X,
+/// and C and Z on the shoulders, each the other way round (Yabause C on R, YabaSanshiro C on
+/// L): the same game would change hands with the core.
 pub const TABLES: &[Table] = &[
     Table {
         system: "MD",
@@ -49,6 +60,37 @@ pub const TABLES: &[Table] = &[
         ],
         required: &["Fire", "Color", "Black/White"],
     },
+    Table {
+        system: "PCFX",
+        label: "PC-FX",
+        keys: &[
+            (RETRO_DEVICE_ID_JOYPAD_Y, "III"),
+            (RETRO_DEVICE_ID_JOYPAD_B, "II"),
+            (RETRO_DEVICE_ID_JOYPAD_A, "I"),
+            (RETRO_DEVICE_ID_JOYPAD_X, "IV"),
+            (RETRO_DEVICE_ID_JOYPAD_L, "V"),
+            (RETRO_DEVICE_ID_JOYPAD_R, "VI"),
+            (RETRO_DEVICE_ID_JOYPAD_SELECT, "Select"),
+            (RETRO_DEVICE_ID_JOYPAD_START, "Run"),
+        ],
+        required: &["I", "II", "III"],
+    },
+    Table {
+        system: "SATURN",
+        label: "Saturn",
+        keys: &[
+            (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
+            (RETRO_DEVICE_ID_JOYPAD_B, "B"),
+            (RETRO_DEVICE_ID_JOYPAD_A, "C"),
+            (RETRO_DEVICE_ID_JOYPAD_X, "X"),
+            (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
+            (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
+            (RETRO_DEVICE_ID_JOYPAD_L2, "L"),
+            (RETRO_DEVICE_ID_JOYPAD_R2, "R"),
+            (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
+        ],
+        required: &["A", "B", "C", "X", "Y", "Z"],
+    },
 ];
 
 /// A console's second D-pad on the DS+'s stick: the system, and the names a core gives that
@@ -69,85 +111,6 @@ pub const STICKS: &[(&str, [&str; 4])] = &[(
 
 /// How far the stick is pushed before it presses a direction, as for Stick as D-pad (input.rs).
 const STICK_PRESSED: i16 = 12000;
-    },
-    Table {
-/// L and R, Mode on Select. PC-FX: the pad's lower row, III, II and I, along the DS+'s left,
-/// bottom and right face buttons, and its upper row, IV, V and VI, on X, L and R (Beetle PC-FX
-/// puts III on X and IV on Y, which breaks the row).
-pub const TABLES: &[Table] = &[
-    Table {
-        system: "MD",
-        label: "Mega Drive",
-        keys: &[
-            (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
-            (RETRO_DEVICE_ID_JOYPAD_B, "B"),
-            (RETRO_DEVICE_ID_JOYPAD_A, "C"),
-            (RETRO_DEVICE_ID_JOYPAD_X, "X"),
-            (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
-            (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
-            (RETRO_DEVICE_ID_JOYPAD_SELECT, "Mode"),
-            (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
-        ],
-        required: &["A", "B", "C"],
-    },
-    Table {
-        system: "PCFX",
-        label: "PC-FX",
-        keys: &[
-            (RETRO_DEVICE_ID_JOYPAD_Y, "III"),
-            (RETRO_DEVICE_ID_JOYPAD_B, "II"),
-            (RETRO_DEVICE_ID_JOYPAD_A, "I"),
-            (RETRO_DEVICE_ID_JOYPAD_X, "IV"),
-            (RETRO_DEVICE_ID_JOYPAD_L, "V"),
-            (RETRO_DEVICE_ID_JOYPAD_R, "VI"),
-            (RETRO_DEVICE_ID_JOYPAD_SELECT, "Select"),
-            (RETRO_DEVICE_ID_JOYPAD_START, "Run"),
-        ],
-        required: &["I", "II", "III"],
-    },
-];
-    },
-    Table {
-///
-/// Saturn: its pad is the Mega Drive's six-button pad with two shoulder buttons, so it is laid
-/// out the same way, and a Sega game's buttons are where they are for the Mega Drive: A, B, C
-/// (the row nearly every game plays with) on Y, B and A, X, Y, Z on X, L and R, and the pad's
-/// own L and R on L2 and R2. The cores put A and B on the DS+'s B and A, X and Y on Y and X,
-/// and C and Z on the shoulders, each the other way round (Yabause C on R, YabaSanshiro C on
-/// L): the same game would change hands with the core.
-pub const TABLES: &[Table] = &[
-    Table {
-        system: "MD",
-        label: "Mega Drive",
-        keys: &[
-            (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
-            (RETRO_DEVICE_ID_JOYPAD_B, "B"),
-            (RETRO_DEVICE_ID_JOYPAD_A, "C"),
-            (RETRO_DEVICE_ID_JOYPAD_X, "X"),
-            (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
-            (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
-            (RETRO_DEVICE_ID_JOYPAD_SELECT, "Mode"),
-            (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
-        ],
-        required: &["A", "B", "C"],
-    },
-    Table {
-        system: "SATURN",
-        label: "Saturn",
-        keys: &[
-            (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
-            (RETRO_DEVICE_ID_JOYPAD_B, "B"),
-            (RETRO_DEVICE_ID_JOYPAD_A, "C"),
-            (RETRO_DEVICE_ID_JOYPAD_X, "X"),
-            (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
-            (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
-            (RETRO_DEVICE_ID_JOYPAD_L2, "L"),
-            (RETRO_DEVICE_ID_JOYPAD_R2, "R"),
-            (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
-        ],
-        required: &["A", "B", "C", "X", "Y", "Z"],
-    },
-];
 
 /// A RetroPad id's name on the DS+ (its printed button), for the log.
 fn ds_name(id: u32) -> &'static str {

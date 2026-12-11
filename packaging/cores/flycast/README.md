@@ -2,7 +2,7 @@
 
 The core is Arch Linux ARM's own package, `libretro-flycast` (Flycast, GPL-2.0: its `LICENSE` is
 the GNU General Public License, version 2). Installing it with `nibcase-flycast` registers its
-options with DSlot for Dreamcast discs in `Roms/DC`: `.chd`, `.gdi` or `.cue` with their tracks,
+options with DSlot for Dreamcast discs in `Roms/DREAMCAST`: `.chd`, `.gdi` or `.cue` with their tracks,
 `.cdi`, or an `.m3u` listing a game's discs, one file name a line. Never zipped.
 
 - **BIOS:** optional. With none, the core's own (HLE) starts the game directly; nibcase says so
@@ -12,7 +12,7 @@ options with DSlot for Dreamcast discs in `Roms/DC`: `.chd`, `.gdi` or `.cue` wi
   memory itself (region, language and broadcast standard are core options).
 - **The core's own files:** Flycast writes beside the BIOS it reads (`dc/dc_nvmem.bin`, the
   console's flash memory as games left it, and `dc/data/`). nibcase gives it a system folder of
-  its own, `~/.local/share/nibcase/DC/`, with your `dc_boot.bin` linked into `dc/`: nothing is
+  its own, `~/.local/share/nibcase/DREAMCAST/`, with your `dc_boot.bin` linked into `dc/`: nothing is
   written to a card's `BIOS/`.
 - **Memory card:** the VMU in the pad's first slot is the game's own, in its saves folder as
   `<the disc's product number>.A1.bin` (Per-Game VMUs: VMU A1, nibcase's default; the core's is

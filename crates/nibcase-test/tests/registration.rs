@@ -104,7 +104,7 @@ fn generate_validate_update_and_remove_only_owned_descriptions() {
         ("fbneo", "ARCADE"),
         ("picodrive", "SEGACD"),
         ("mednafen_vb", "VB"),
-        ("pokemini", "POKEMINI"),
+        ("pokemini", "POKE"),
         ("potator", "SUPERVISION"),
         ("stella", "A2600"),
         ("prosystem", "A7800"),
@@ -114,7 +114,7 @@ fn generate_validate_update_and_remove_only_owned_descriptions() {
         ("mednafen_supergrafx", "SGFX"),
         ("mednafen_pcfx", "PCFX"),
         ("neocd", "NEOCD"),
-        ("flycast", "DC"),
+        ("flycast", "DREAMCAST"),
         ("yabause", "SATURN"),
         ("yabasanshiro", "SATURN"),
     ] {

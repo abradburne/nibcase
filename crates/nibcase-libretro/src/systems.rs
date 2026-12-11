@@ -49,7 +49,7 @@ pub enum System {
     /// screens, one an eye: the core's left eye is shown, flat. Its pad has two D-pads: the
     /// second is the DS+'s stick (`layout::STICKS` in the player).
     VirtualBoy,
-    /// Nintendo's Pokémon Mini: `.min` carts. Its folder is `POKEMINI`. The BIOS is the player's
+    /// Nintendo's Pokémon Mini: `.min` carts. Its folder is `POKE`. The BIOS is the player's
     /// own and optional (`bios.min`; the core has a free replacement).
     PokemonMini,
     /// Watara's Supervision: `.sv` carts, and `.bin` in its folder, `SUPERVISION` (a bare `.bin`
@@ -80,7 +80,7 @@ pub enum System {
     /// ([`System::bios_folder`]).
     NeoGeoCd,
     /// Sega's Dreamcast: discs as `.chd`, `.gdi` or `.cue` with their tracks, `.cdi`, or an
-    /// `.m3u` listing a game's discs. Its folder is `DC`. The BIOS is the player's own and
+    /// `.m3u` listing a game's discs. Its folder is `DREAMCAST`. The BIOS is the player's own and
     /// optional (the core has its own, HLE). The core draws with the GPU (OpenGL ES 3).
     Dreamcast,
     /// Sega Saturn: discs as `.chd`, `.cue` with its tracks, or an `.m3u` listing a game's discs.
@@ -254,18 +254,6 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
         // most that fits. Not yet measured on the device (docs/validation.md).
         &[("pokemini_video_scale", "5x")],
     ),
-];
-pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
-    (
-        "ppsspp",
-        &[
-            // nibcase's context is OpenGL ES; there is no Vulkan to try first.
-            ("ppsspp_backend", "opengl"),
-            // The 32 MB PSP-1000, which every UMD game runs on: a state is half the size (the
-            // core's states hold the PSP's memory whole; over 64 MiB they aren't kept).
-            ("ppsspp_psp_model", "psp_1000"),
-        ],
-    ),
     (
         "vecx",
         &[
@@ -278,18 +266,6 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
             ("vecx_res_multi", "2"),
         ],
     ),
-];
-pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
-    (
-        "ppsspp",
-        &[
-            // nibcase's context is OpenGL ES; there is no Vulkan to try first.
-            ("ppsspp_backend", "opengl"),
-            // The 32 MB PSP-1000, which every UMD game runs on: a state is half the size (the
-            // core's states hold the PSP's memory whole; over 64 MiB they aren't kept).
-            ("ppsspp_psp_model", "psp_1000"),
-        ],
-    ),
     (
         "neocd",
         // The core says its picture's shape is its pixels' (1:1 PAR) unless told otherwise, so
@@ -298,18 +274,6 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
         // loading speed-up, Skip CD Loading, is on as it comes; its CD Speed Hack, which
         // changes what the 68000 runs, stays off until it is measured on the device.)
         &[("neocd_aspect_ratio", "4:3 DAR")],
-    ),
-];
-pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
-    (
-        "ppsspp",
-        &[
-            // nibcase's context is OpenGL ES; there is no Vulkan to try first.
-            ("ppsspp_backend", "opengl"),
-            // The 32 MB PSP-1000, which every UMD game runs on: a state is half the size (the
-            // core's states hold the PSP's memory whole; over 64 MiB they aren't kept).
-            ("ppsspp_psp_model", "psp_1000"),
-        ],
     ),
     (
         "flycast",
@@ -348,56 +312,16 @@ pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
     ),
     ("mednafen_vb", &["vb_vr", "vb_right_analog_to_digital"]),
     ("pokemini", &["pokemini_rumble_lv"]),
-];
-pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
-    (
-        "ppsspp",
-        &[
-            "ppsspp_backend",
-            "ppsspp_cheats",
-            "ppsspp_change_mac_address*",
-            "ppsspp_pro_ad_hoc_server_address*",
-            "ppsspp_change_pro_ad_hoc_server_address",
-            "ppsspp_enable_builtin_pro_ad_hoc_server",
-            "ppsspp_enable_wlan",
-            "ppsspp_wlan_channel",
-            "ppsspp_enable_upnp",
-            "ppsspp_upnp_use_original_port",
-            "ppsspp_port_offset",
-            "ppsspp_forced_first_connect",
-            "ppsspp_minimum_timeout",
-        ],
-    ),
     // Gearcoleco's ADAM computer (no ADAM tapes or disks are registered, and there is no
     // keyboard) and its spinners (read from a mouse nibcase doesn't have).
     ("gearcoleco", &["gearcoleco_adam_*", "gearcoleco_spinner*"]),
     // FreeIntv's keypad drawn beside the game and pressed with a pointer: it would be on the
     // top panel, which isn't the touch one, and halve the game's size.
     ("freeintv", &["freeintv_multiscreen_overlay"]),
-];
-/// Flycast's settings for Per-Pixel alpha sorting (which needs OpenGL ES 3.2; the RG DS+ has
-/// 3.1, and the core takes the choice itself away), for the arcade boards it also plays (not
-/// registered here), for light guns (one standard pad is plugged) and for the second to fourth
-/// pads and their memory cards (there is one pad).
-pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
-    (
-        "ppsspp",
-        &[
-            "ppsspp_backend",
-            "ppsspp_cheats",
-            "ppsspp_change_mac_address*",
-            "ppsspp_pro_ad_hoc_server_address*",
-            "ppsspp_change_pro_ad_hoc_server_address",
-            "ppsspp_enable_builtin_pro_ad_hoc_server",
-            "ppsspp_enable_wlan",
-            "ppsspp_wlan_channel",
-            "ppsspp_enable_upnp",
-            "ppsspp_upnp_use_original_port",
-            "ppsspp_port_offset",
-            "ppsspp_forced_first_connect",
-            "ppsspp_minimum_timeout",
-        ],
-    ),
+    // Flycast's settings for Per-Pixel alpha sorting (which needs OpenGL ES 3.2; the RG DS+ has
+    // 3.1, and the core takes the choice itself away), for the arcade boards it also plays (not
+    // registered here), for light guns (one standard pad is plugged) and for the second to fourth
+    // pads and their memory cards (there is one pad).
     (
         "flycast",
         &[
@@ -543,7 +467,7 @@ impl System {
             Self::Sega32x => "32X",
             Self::Pico => "PICO",
             Self::VirtualBoy => "VB",
-            Self::PokemonMini => "POKEMINI",
+            Self::PokemonMini => "POKE",
             Self::Supervision => "SUPERVISION",
             Self::Atari2600 => "A2600",
             Self::Atari7800 => "A7800",
@@ -553,7 +477,7 @@ impl System {
             Self::SuperGrafx => "SGFX",
             Self::PcFx => "PCFX",
             Self::NeoGeoCd => "NEOCD",
-            Self::Dreamcast => "DC",
+            Self::Dreamcast => "DREAMCAST",
             Self::Saturn => "SATURN",
         }
     }
@@ -686,9 +610,13 @@ impl System {
     /// it (`dc_nvmem.bin`) beside the `dc_boot.bin` it reads. The player's `BIOS/` is never
     /// written to, so such a system gets a system folder of nibcase's, with the player's BIOS
     /// linked into this folder of it.
+    /// Also the folder under the system folder its core looks for its BIOS in, where it isn't the
+    /// system folder itself: NeoCD reads every `.rom`, `.bin` and `.zip` in `neocd/`, knows a
+    /// BIOS by its contents whatever its name, and keeps its memory card there too.
     pub fn bios_folder(self) -> Option<&'static str> {
         match self {
             Self::Dreamcast => Some("dc"),
+            Self::NeoGeoCd => Some("neocd"),
             _ => None,
         }
     }
@@ -724,8 +652,8 @@ impl System {
                 | Self::MegaCd
                 | Self::PcFx
                 | Self::NeoGeoCd
-            Self::PcEngineCd | Self::PlayStation | Self::Psp | Self::MegaCd | Self::Dreamcast
-            Self::PcEngineCd | Self::PlayStation | Self::Psp | Self::MegaCd | Self::Saturn
+                | Self::Dreamcast
+                | Self::Saturn
         )
     }
     /// Whether its games earn RetroAchievements in nibcase: DSlot passes the sign-in to a core
@@ -787,15 +715,6 @@ impl System {
                 "top-sp1.bin",
             ],
             _ => &[],
-        }
-    }
-    /// The folder under the system folder its core looks for its BIOS in, where it isn't the
-    /// system folder itself: NeoCD reads every `.rom`, `.bin` and `.zip` in `neocd/`, knows a
-    /// BIOS by its contents whatever its name, and keeps its memory card there too.
-    pub fn bios_folder(self) -> Option<&'static str> {
-        match self {
-            Self::NeoGeoCd => Some("neocd"),
-            _ => None,
         }
     }
     pub fn takes(self, path: &Path) -> bool {
@@ -1171,7 +1090,7 @@ mod tests {
             (
                 System::PokemonMini,
                 "pokemini",
-                vec!["Coast.min", "Coast.min.zip", "/Roms/POKEMINI/Coast.zip"],
+                vec!["Coast.min", "Coast.min.zip", "/Roms/POKE/Coast.zip"],
             ),
             (
                 System::Supervision,
@@ -1224,9 +1143,9 @@ mod tests {
         for name in [
             "Coast.gdi",
             "Coast.CDI",
-            "/Roms/DC/Coast.chd",
-            "/Roms/DC/Coast.cue",
-            "/Roms/DC/Coast.m3u",
+            "/Roms/DREAMCAST/Coast.chd",
+            "/Roms/DREAMCAST/Coast.cue",
+            "/Roms/DREAMCAST/Coast.m3u",
         ] {
             assert_eq!(
                 System::from_rom(Path::new(name)),
@@ -1234,7 +1153,7 @@ mod tests {
                 "{name}"
             );
         }
-        assert_eq!(System::from_id("DC"), Some(System::Dreamcast));
+        assert_eq!(System::from_id("DREAMCAST"), Some(System::Dreamcast));
         assert_eq!(System::Dreamcast.default_core(), "flycast");
         assert_eq!(
             System::from_core(Path::new("/usr/lib/libretro/flycast_libretro.so")),
