@@ -170,14 +170,10 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
         "neocd",
         // The core says its picture's shape is its pixels' (1:1 PAR) unless told otherwise, so
         // nibcase's Aspect would have nothing to choose between: with this the Console TV
-        // shape is the 4:3 of the television, as the arcade Neo Geo's monitor. The CD Speed
-        // Hack (the BIOS waiting for the drive stops the 68000 rather than spin it) is the
-        // core's own advice for small machines; RetroAchievements has no rule against it
-        // (rcheevos rules out the Universe BIOS alone). Neither is measured on the device yet.
-        &[
-            ("neocd_aspect_ratio", "4:3 DAR"),
-            ("neocd_cdspeedhack", "On"),
-        ],
+        // shape is the 4:3 of the television, as the arcade Neo Geo's monitor. (The core's
+        // loading speed-up, Skip CD Loading, is on as it comes; its CD Speed Hack, which
+        // changes what the 68000 runs, stays off until it is measured on the device.)
+        &[("neocd_aspect_ratio", "4:3 DAR")],
     ),
 ];
 
@@ -846,7 +842,7 @@ mod tests {
             handheld_default("neocd", "neocd_aspect_ratio"),
             Some("4:3 DAR")
         );
-        assert_eq!(handheld_default("neocd", "neocd_cdspeedhack"), Some("On"));
+        assert_eq!(handheld_default("neocd", "neocd_cdspeedhack"), None);
         assert_eq!(handheld_default("neocd", "neocd_loadskip"), None);
     }
 }

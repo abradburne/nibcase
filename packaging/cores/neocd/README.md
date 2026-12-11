@@ -22,8 +22,8 @@ copy of the console's memory card there. No firmware is distributed.
 
 The Universe BIOS isn't asked for: RetroAchievements refuses a game played with it.
 
-The console's loads were long. The core's Skip CD Loading is on as it comes, and nibcase turns
-its CD Speed Hack on as well (RetroAchievements allows both).
+The console's loads were long. The core's Skip CD Loading is on as it comes; its CD Speed
+Hack is off, and nibcase leaves both as they are (RetroAchievements allows either).
 
 At this commit the core also has a built-in replacement BIOS ("incomplete", it says), which it
 uses when it finds no BIOS file. nibcase asks for a real one all the same.

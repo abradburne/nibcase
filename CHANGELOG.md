@@ -13,8 +13,7 @@
   **non-commercial licence**, for the Z80 it is built with): discs (`.chd`, `.cue`) in
   `Roms/NEOCD`, with the player's BIOS in `BIOS/neocd/` (any of the front loader's, top
   loader's or CDZ's; a loose `neocd_z.rom` and the like in `BIOS/` is found too), linked into a
-  folder of nibcase's so the core never writes to the player's. 4:3, as the arcade Neo Geo; the
-  core's CD Speed Hack on.
+  folder of nibcase's so the core never writes to the player's. 4:3, as the arcade Neo Geo.
 - RetroAchievements are not earned for the three yet (docs/retroachievements.md).
 
 ## 0.3.2

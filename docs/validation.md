@@ -576,5 +576,6 @@ Build machine only (the ARM VM); nothing here was run on the RG DS+.
   itch.io's download page, Neo Thunder's site has a certificate that doesn't verify); the Neo
   Geo CD's 4:3 picture and the PC-FX's fitted one in a screenshot (both pictures were black: the
   shape rests on the core reporting 4:3 with `neocd_aspect_ratio = 4:3 DAR`, which `--describe`
-  shows as the default, and on the PlayStation's fit path); the CD Speed Hack's effect; a real
+  shows as the default, and on the PlayStation's fit path); the CD Speed Hack (off, as the core
+  comes) and whether the device needs it; a real
   SuperGrafx game; everything on the device; RetroAchievements (see that page).

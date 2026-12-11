@@ -321,6 +321,37 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The PC-FX is fitted at the television's shape, as the PlayStation; the Neo Geo CD is the
+    /// arcade's 4:3 by whole steps; the SuperGrafx is the PC Engine's whole steps of square
+    /// pixels.
+    #[test]
+    fn display_defaults_by_system() {
+        let default = |system: &str, key: &str| {
+            frontend(system)
+                .into_iter()
+                .find(|d| d.key == key)
+                .and_then(|d| d.default)
+        };
+        for (system, scale, aspect) in [
+            ("PCFX", "fit", "tv"),
+            ("PS", "fit", "tv"),
+            ("NEOCD", "integer", "tv"),
+            ("ARCADE", "integer", "tv"),
+            ("SGFX", "integer", "square"),
+            ("PCE", "integer", "square"),
+        ] {
+            assert_eq!(
+                default(system, "scale"),
+                Some(Value::from(scale)),
+                "{system}"
+            );
+            assert_eq!(
+                default(system, "aspect"),
+                Some(Value::from(aspect)),
+                "{system}"
+            );
+        }
+    }
     #[test]
     fn names_match_dslot() {
         for name in [

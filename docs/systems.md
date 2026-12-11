@@ -275,8 +275,10 @@ without (a state made on one doesn't load on the other). A file that isn't a BIO
 contents) is passed over by the core, which then plays on its built-in one.
 
 **Loading.** The console's single-speed drive made for long waits. The core's Skip CD Loading
-is on as it comes, and nibcase turns its CD Speed Hack on too; RetroAchievements allows both.
-Neither is measured on the device yet.
+(it fast-forwards the loading screens) is on as it comes, and nibcase leaves it so. Its CD
+Speed Hack (the BIOS's wait for the drive stops the 68000 instead of spinning it; meant for
+slow machines) is off as it comes and stays off until it is measured on the device.
+RetroAchievements has a rule against neither.
 
 **Display.** 304 x 224 (the core leaves 8 of the console's 320 columns off each side; its
 Horizontal Overscan option), at the 4:3 of the television, as the arcade Neo Geo: nibcase asks the core for its 4:3 shape rather than square
