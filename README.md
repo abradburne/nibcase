@@ -26,6 +26,9 @@ licences.
 | PlayStation | `Roms/PS` | `.chd` `.cue` `.pbp` `.m3u` | PCSX ReARMed | `scph5501.bin` etc., optional |
 | PSP | `Roms/PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP (OpenGL ES) | |
 | Arcade | `Roms/ARCADE` | a set: `.zip` `.7z` (`mslug.zip`) | FinalBurn Neo (**non-commercial licence**) | a board's BIOS set (`neogeo.zip`), where its games need one |
+| ColecoVision | `Roms/COLECO` | `.col` `.rom` `.bin` | Gearcoleco | `colecovision.rom`, required |
+| Intellivision | `Roms/INTV` | `.int` `.bin` `.rom` | FreeIntv | `exec.bin` and `grom.bin`, both required |
+| Vectrex | `Roms/VECTREX` | `.vec` `.gam` `.bin` | vecx (**non-commercial**: the Vectrex's system ROM is built in) | |
 
 Cartridges may also be a `.zip` holding one game; discs never are.
 [RetroAchievements](docs/retroachievements.md) (Casual) work for SNES, NES, Mega Drive, Game Gear,

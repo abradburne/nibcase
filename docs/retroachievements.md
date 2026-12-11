@@ -18,12 +18,36 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | Master System, Neo Geo Pocket, WonderSwan, PC Engine | not yet | only homebrew to hand, which the service doesn't know: signed in, identified, the memory mapped, "does not recognise this dump" |
 | SG-1000, Disk System, PC Engine CD | not yet | no game with a set to hand |
 | Game & Watch | no | rcheevos 12.4 has no hash rule for `.mgw` units |
+| ColecoVision, Intellivision, Vectrex | not yet | no session can start: nib-cheevos 0.4.1 doesn't know these folders (below) |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
 DSlot description leaves it out. The memory and hashing are rcheevos' for every system, so the
 rest should need only that check: play one game with a set (DSlot's command, with its RA
 environment; `NIBCASE_DEBUG=cheevos`), see the placard, and add the system to
 `System::achievements` in `crates/nibcase-libretro/src/systems.rs`.
+
+## ColecoVision, Intellivision and Vectrex
+
+Checked in rcheevos 12.4's source (nib-cheevos' copy) and against the cores in a VM, not with
+the service:
+
+- rcheevos knows all three: `RC_CONSOLE_COLECOVISION` (44), `RC_CONSOLE_INTELLIVISION` (45)
+  and `RC_CONSOLE_VECTREX` (46). Each is hashed as the whole file (`hash.c`), so a zip's first
+  member hashes as the loose cart does.
+- Memory (`consoleinfo.c`): the ColecoVision's 1 KiB of RAM at $6000 (and the Super Game
+  Module's); the Intellivision's from the core's system RAM; the Vectrex's 1 KiB at $C800.
+  Gearcoleco gives a memory map (and asks for achievement support), with 1 KiB as its system
+  RAM; vecx gives 1 KiB by memory id; FreeIntv gives 64 KiB by memory id, which rcheevos' map
+  reads from (untested: it should be compared with a known game's set).
+- **What stops them:** nib-cheevos' console table (`hash.rs`, `CONSOLES`) has no `COLECO`,
+  `INTV` or `VECTREX` row, so `console_id` is none and nibcase starts no session. It needs
+  three rows in nibkit (`cart("COLECO", 44, ...)` with `col`, `rom`, `bin`; `cart("INTV", 45,
+  ...)` with `int`, `bin`, `rom`; `cart("VECTREX", 46, ...)` with `vec`, `gam`, `bin`), and
+  DSlot's shelf reads the same table.
+- **Then, on the DS+:** one game with a set for each (any licensed ColecoVision and
+  Intellivision game the player owns; for the Vectrex, a cart with a set, Mine Storm being
+  built in and not a file), `NIBCASE_DEBUG=cheevos`, the placard seen, and the system added to
+  `System::achievements`.
 
 ## The sign-in
 

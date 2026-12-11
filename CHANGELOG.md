@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **ColecoVision, Intellivision and Vectrex**, through Gearcoleco (`nibcase-gearcoleco`),
+  FreeIntv (`nibcase-freeintv`) and vecx (`nibcase-vecx`), each core built pinned
+  (`packaging/cores/`). Carts in `Roms/COLECO` (`.col`, `.rom`, `.bin`), `Roms/INTV` (`.int`,
+  `.bin`, `.rom`) and `Roms/VECTREX` (`.vec`, `.gam`, `.bin`). The ColecoVision needs the
+  player's `colecovision.rom`; the Intellivision `exec.bin` and `grom.bin`, both (a system may
+  now need more than one BIOS file, and the missing ones are named); the Vectrex none: its
+  system ROM is built into vecx, which makes that core **non-commercial**.
+- **A touch keypad** on the bottom panel for the ColecoVision's 12-key controller, on by
+  default there; 1 to 6, `*` and `#` are on buttons too. The Intellivision's keypad is the
+  core's own, over the game while L or R is held, and its stick is the 16-direction disc. The
+  Vectrex is drawn by the GPU at the panel's 768 rows, upright in its own shape, and its stick
+  is the Vectrex's. The menu's Play page lists these systems' controls.
+
 ## 0.3.2
 
 - Cargo.lock names the workspace's crates at its version: 0.3.1's still had nibcase-libretro and
