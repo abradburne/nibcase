@@ -555,7 +555,14 @@ fn link_player_bios(
         let found = cards
             .iter()
             .flat_map(|card| [card.join(folder).join(file), card.join(file)])
-            .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() > 0));
+            .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() > 0))
+            // Named another way (`DC_BOOT.BIN`), as the BIOS search takes them.
+            .or_else(|| {
+                cards
+                    .iter()
+                    .flat_map(|card| [card.join(folder), card.clone()])
+                    .find_map(|d| renamed_bios(&d, &[file]).map(|(_, p)| p))
+            });
         let link = dir.join(file);
         match (std::fs::read_link(&link), &found) {
             (Ok(at), Some(target)) if at == *target => continue,
@@ -1578,6 +1585,15 @@ mod tests {
         std::fs::write(cards[1].join("dc_boot.bin"), b"flat").unwrap();
         link_player_bios(&cards, "dc", &["dc_boot.bin"], &system).unwrap();
         assert_eq!(std::fs::read(&link).unwrap(), b"by hand");
+        // One named another way is linked under the name the core looks for.
+        std::fs::remove_file(&link).unwrap();
+        std::fs::remove_file(cards[1].join("dc_boot.bin")).unwrap();
+        std::fs::write(cards[1].join("DC_BOOT.BIN"), b"shouted").unwrap();
+        link_player_bios(&cards, "dc", &["dc_boot.bin"], &system).unwrap();
+        assert_eq!(
+            std::fs::read_link(&link).unwrap(),
+            cards[1].join("DC_BOOT.BIN")
+        );
         std::fs::remove_dir_all(temp).unwrap();
     }
 

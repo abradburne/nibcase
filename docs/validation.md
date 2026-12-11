@@ -561,7 +561,8 @@ runs; nothing here says how fast the Cortex-A55 and the Mali-G52 play a Dreamcas
   BIOS/ on a card: playing with the core's own. Add dc_boot.bin for the best results". A link to
   a stand-in `dc_boot.bin` (2 MiB of noise, not a BIOS) in `BIOS/dc/` was read ("Loaded
   .../dc/dc_boot.bin as bootrom") and the file behind it was unchanged after the run (sha256
-  before and after). No real BIOS was run.
+  before and after). No real BIOS was run. A file named another way (`DC_BOOT.BIN`) is linked
+  as `dc_boot.bin`; Flycast's other name for it, `dc_bios.bin`, is not looked for.
 - **The system folder:** the core made `~/.local/share/nibcase/DC/dc/data/` and
   `dc/dc_nvmem.bin` there; nothing was written to the cards' side.
 - **Memory card:** before the pad was plugged with all four ports named, no VMU existed at all
@@ -592,7 +593,10 @@ runs; nothing here says how fast the Cortex-A55 and the Mali-G52 play a Dreamcas
 - **Closing the core:** every run ended in a segmentation fault after `retro_deinit`, in
   `dlclose`: a static destructor of the core's calling `glDeleteBuffers` through a
   libGLdispatch that nibcase had unloaded with its context. With EGL and GLES left loaded the
-  runs exit 0.
+  runs exit 0. PPSSPP, the other GPU core, run again after the change (pspautotests'
+  `cubevfpu.prx`, 1500 frames): `size=480x270`, exit 0.
+- **Not checked in the player:** Back, the menu, and a state saved and loaded from it (the
+  player takes no scripted presses; `nibcase-test` covered presses and states).
 - **The description:** `nibcase-test --describe`: `[systems] DC`, priority 100, 53 options,
   Per-Game VMUs defaulting to "VMU A1", no `[achievements]`.
 - **RetroAchievements: not declared.** See [RetroAchievements](retroachievements.md).
