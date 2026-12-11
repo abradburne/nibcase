@@ -1119,3 +1119,61 @@ frame's cost is given.
 - **Checks:** `make check` passes (`arduboy_games`, `registration.rs`).
 - **Not checked:** anything on the device; sound by ear; a save across two runs; how long the
   17 MB resume state takes to write to a card.
+
+## The new systems on the RG DS+ (2026-12-11 and 12)
+
+Run on the device (nibOS's dev card, Mali-G52 through Panfrost, Mesa 26.3.1) from the packages
+built off the integration branch, with free test programs unless a game is named. A frame's
+budget is 16.7 ms. Headless is `nibcase-test --bench CORE ROM --frames 1800`; the player is
+`nibcase --frames N` with `NIBCASE_DEBUG=frames`, the core's time alone.
+
+| System | Core | Headless p50 | Player | Save-state check |
+|---|---|---|---|---|
+| Virtual Boy | Beetle VB | 2.0 ms | about 6 ms | matches |
+| Pokémon Mini | PokeMini | 2.8 ms | not run | matches |
+| Supervision | Potator | 1.1 ms | not run | matches |
+| Atari 2600 | Stella | 4.6 ms | not run | matches |
+| Atari 7800 | ProSystem | 1.7 ms | not run | **the sound differs** (the picture matches; first at sample block 10) |
+| Vectrex | vecx | 8.2 ms in software; 33 ms on the GPU headless | about 5 ms on the GPU, 10 ms in software | not run |
+| SuperGrafx | Beetle SuperGrafx | 2.9 ms | not run | matches at 600 frames, **fails at 1800** |
+| Dreamcast | Flycast | 8.5 ms (p99 100 ms); 12.4 ms with threaded rendering off | about 3 ms (a 2D test disc, the core's own BIOS) | matches with threaded rendering off |
+| Nintendo 64 | Mupen64Plus-Next | 28.9 ms (N64NICCC, headless) | 12 ms (a cube test), 8 ms (N64NICCC), 4 ms (a texture test) | matches (N64NICCC) |
+| PICO-8 | FAKE-08 | 1.5 ms | 3.6 ms | none (states are off) |
+| TIC-80 | TIC-80 | 2.3 ms | 6.1 ms | none (states are off) |
+| WASM-4 | WASM-4 | 1.2 ms | 11.7 ms (Antcopter) | matches (2048) |
+| Arduboy | Ardens | 0.8 ms | 5.8 ms | matches |
+
+- **Not run on the device:** ColecoVision, Intellivision, PC-FX and Neo Geo CD (each needs a
+  BIOS or a game that wasn't to hand). No commercial game was run on any system above but the
+  Saturn, so a real game's speed, the sound by ear, the buttons and the stick are unchecked.
+- **Unexplained:** vecx's headless time on the GPU; Stella printing "File open/read error" as
+  it starts (the cart then runs); N64NICCC's frame 720, which is black on the device and in
+  the build machine.
+- **Nintendo 64:** the core's OpenGL ES default, legacy blending, drew flat-filled triangles
+  black; `mupen64plus-EnableLegacyBlending=False` is nibcase's default for it, at the same
+  12 ms on the cube test. A GPU core's alpha no longer reaches the panel (the N64 core leaves
+  it 0 where it draws).
+- **As the shelf starts a game** (`dslot --launch`): a Virtual Boy, a TIC-80, a Nintendo 64
+  and an Arduboy game each started with DSlot's command, ran at the times above, saved and
+  quit on Menu with status 0 (its `.srm`, and its `.auto.state` where the core has states, in
+  `Saves/<system>/<game>/`). Back opened the pause menu on the TIC-80 and Nintendo 64 games,
+  with the system's own tab.
+- **Arduboy:** every resume state is about 17 MB; how long that takes to write on a slow card
+  wasn't timed.
+
+### Saturn: too slow, held back
+
+With the player's own BIOS (`saturn_bios.bin`, US v1.00a) and two discs, 3600 frames each in
+the player:
+
+| Disc | Yabause | YabaSanshiro |
+|---|---|---|
+| Twelve Snakes (2D homebrew) | about 9.5 ms once started (28 ms spikes as it starts) | 8.6 to 14 ms, spikes of 47 to 53 ms, one 2.5 s stall at the start |
+| Sega Rally Championship (USA), menus and logos | 10 to 21 ms | 12 to 17 ms |
+| Sega Rally Championship (USA), the 3D attract races | **46 to 51 ms** (every frame over budget) | **29 to 39 ms** (half the frames over budget) |
+
+Both draw the game correctly. At each core's defaults (no frameskip or other speed option
+was tried) a 3D game runs at about a third of full speed on Yabause and about half on
+YabaSanshiro, so neither core's `nibcase-` package is built. Also seen: without a BIOS
+YabaSanshiro stops ("missing the bios") and Yabause runs on its own; `nibcase-test` crashes
+(signal 11) as Yabause is unloaded, after its results are printed.

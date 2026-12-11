@@ -69,8 +69,9 @@
   A value a core never offered is still an error.
 - **EGL and GLES stay loaded** once a core has had a context: Flycast deletes GL buffers from
   static destructors when its library closes, and crashed on exit in an unloaded libGLdispatch.
-- **Saturn, as two candidates to measure** (not yet run on the RG DS+; the system may not
-  stay): discs (`.chd`, `.cue`, and `.m3u` for Yabause) in `Roms/SATURN`, through **Yabause**
+- **Saturn, held back**: its two cores' packages aren't built (`packaging/nibos/PKGBUILD`),
+  because neither plays a 3D game at speed on the RG DS+ (Sega Rally: Yabause about a third,
+  YabaSanshiro about half; docs/validation.md). The system stays in the code: discs (`.chd`, `.cue`, and `.m3u` for Yabause) in `Roms/SATURN`, through **Yabause**
   (`nibcase-yabause`, Arch Linux ARM's `libretro-yabause`: software-rendered, no BIOS needed)
   or **YabaSanshiro** (`nibcase-yabasanshiro`, with `libretro-yabasanshiro` built pinned at
   10f50ef for OpenGL ES 3 with its AArch64 SH-2 recompiler; it needs the player's BIOS, and

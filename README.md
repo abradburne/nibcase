@@ -43,7 +43,7 @@ licences.
 | Intellivision | `Roms/INTV` | `.int` `.bin` `.rom` | FreeIntv | `exec.bin` and `grom.bin`, both required |
 | Vectrex | `Roms/VECTREX` | `.vec` `.gam` `.bin` | vecx (**non-commercial**: the Vectrex's system ROM is built in) | |
 | Dreamcast | `Roms/DREAMCAST` | `.chd` `.gdi` `.cue` `.cdi` `.m3u` | Flycast (OpenGL ES) | `dc_boot.bin`, optional |
-| Saturn (**not yet measured on the RG DS+**) | `Roms/SATURN` | `.chd` `.cue` `.m3u` | Yabause, or YabaSanshiro (OpenGL ES) | `saturn_bios.bin`, `sega_101.bin` or `mpr-17933.bin`: optional for Yabause, required by YabaSanshiro |
+| Saturn (**held back: too slow on the RG DS+, its packages aren't built**) | `Roms/SATURN` | `.chd` `.cue` `.m3u` | Yabause, or YabaSanshiro (OpenGL ES) | `saturn_bios.bin`, `sega_101.bin` or `mpr-17933.bin`: optional for Yabause, required by YabaSanshiro |
 
 Cartridges may also be a `.zip` holding one game; discs never are.
 [RetroAchievements](docs/retroachievements.md) (Casual) work for SNES, NES, Mega Drive, Game Gear,

@@ -48,7 +48,7 @@ game (the Atari 2600 aside); disc systems never do.
 | Intellivision | `INTV` | `.int` `.bin` `.rom` | FreeIntv | GPL-2.0-or-later | `libretro-freeintv`, pinned 23fdc03 |
 | Vectrex | `VECTREX` | `.vec` `.gam` `.bin` | vecx | GPL-3.0; **non-commercial** as built (the Vectrex's system ROM is in it) | `libretro-vecx`, pinned dccff54 |
 | Dreamcast | `DREAMCAST` | `.chd` `.gdi` (+ its tracks) `.cue` (+ tracks) `.cdi` `.m3u` | Flycast | GPL-2.0 | `libretro-flycast` (Arch Linux ARM) |
-| Saturn | `SATURN` | `.chd` `.cue` (+ its tracks) `.m3u` | Yabause or YabaSanshiro: **candidates, not yet measured on the RG DS+** | GPL-2.0-or-later, both (YabaSanshiro's tree also holds an EULA file: its notes) | `libretro-yabause` (Arch Linux ARM); `libretro-yabasanshiro`, pinned 10f50ef |
+| Saturn | `SATURN` | `.chd` `.cue` (+ its tracks) `.m3u` | Yabause or YabaSanshiro: **held back, too slow on the RG DS+; their `nibcase-` packages aren't built** | GPL-2.0-or-later, both (YabaSanshiro's tree also holds an EULA file: its notes) | `libretro-yabause` (Arch Linux ARM); `libretro-yabasanshiro`, pinned 10f50ef |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
@@ -509,7 +509,7 @@ options. A, B, Select and Start are the console's.
 
 ### Saturn
 
-**Not yet measured on the RG DS+, and it may not stay**: the Saturn is the hardest system here
+**Held back** (measured on the RG DS+ on 2026-12-12, [validation.md](validation.md): a 3D game runs at a third to a half of full speed, so `nibcase-yabause` and `nibcase-yabasanshiro` aren't built). It may not stay: the Saturn is the hardest system here
 for four Cortex-A55 cores. Two cores are registered so that they can be measured in the player;
 [validation](validation.md) has what ran in the build machine and the checks still to make on
 the device.
