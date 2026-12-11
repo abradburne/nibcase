@@ -15,8 +15,8 @@ pkgbase=nibcase
 # Not built yet: nibcase-yabause and nibcase-yabasanshiro (their package functions are below).
 # Neither Saturn core plays a 3D game at speed on the RG DS+ (docs/validation.md).
 pkgname=(nibcase nibcase-snes9x nibcase-nestopia nibcase-blastem nibcase-gearsystem nibcase-handy nibcase-gw nibcase-beetle-pce-fast nibcase-beetle-ngp nibcase-beetle-wswan nibcase-pcsx-rearmed nibcase-ppsspp nibcase-fbneo nibcase-picodrive nibcase-beetle-vb nibcase-pokemini nibcase-potator nibcase-stella nibcase-prosystem nibcase-gearcoleco nibcase-freeintv nibcase-vecx nibcase-beetle-supergrafx nibcase-beetle-pcfx nibcase-neocd nibcase-flycast nibcase-mupen64plus-next nibcase-fake08 nibcase-tic80 nibcase-wasm4 nibcase-ardens)
-pkgver=0.3.2
-pkgrel=5
+pkgver=0.4.0
+pkgrel=1
 arch=(aarch64)
 url='https://github.com/abradburne/nibcase'
 license=(MIT OFL-1.1)

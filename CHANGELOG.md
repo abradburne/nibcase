@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - **nibkit 0.6.2** (from 0.4.1): nib-cheevos names the new systems' folders for
   RetroAchievements (none is declared in `System::achievements` until its placard has been
