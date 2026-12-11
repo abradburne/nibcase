@@ -1,0 +1,43 @@
+# Nintendo 64 through Mupen64Plus-Next
+
+The core is a separate package, `libretro-mupen64plus-next-nibos`, built from this directory's
+PKGBUILD from `libretro/mupen64plus-libretro-nx` pinned at 8623e49 (its `develop` branch of 24
+November 2026) for OpenGL ES 3, with GLideN64 as its renderer and the aarch64 recompiler.
+Installing it with `nibcase-mupen64plus-next` registers its options with DSlot for Nintendo 64
+carts in `Roms/N64`: `.z64`, `.n64` and `.v64` (one cart in three byte orders; the core reads
+each), or a `.zip` holding one.
+
+**Not yet run on the RG DS+.** Everything below was checked in an aarch64 VM on Mesa's software
+drivers; how fast it is on the Cortex-A55 and the Mali-G52, and whether Panfrost draws
+GLideN64's shaders right, is for the device (`docs/validation.md`).
+
+- **Why not Arch Linux ARM's `libretro-mupen64plus-next`:** it is built for desktop OpenGL (it
+  asks for an OpenGL 3.3 core profile and links `libGL`), which Panfrost on the Mali-G52 doesn't
+  make: nibcase's context is OpenGL ES 3. Its ParaLLEl-RDP renderer needs Vulkan, which nibcase
+  has no context for either.
+- **Licence:** GPL-2.0 for the core as a whole (`LICENSE`). Its parts as built here:
+  Mupen64Plus' core and its HLE RSP (GPL-2.0-or-later), GLideN64 (GPL version 2, with code from
+  glN64, gles2n64, GlideHQ, Glow, FXAA and readerwriterqueue under their own free licences) and
+  cxd4's RSP (CC0). Each one's licence file is installed in
+  `/usr/share/licenses/libretro-mupen64plus-next-nibos/`.
+- **Left out of the build, for their licences:** the Angrylion software renderer
+  (`HAVE_THR_AL`), which is under the MAME licence: no commercial use, so not GPL-compatible;
+  and paraLLEl-RSP (`HAVE_PARALLEL_RSP`), which builds GNU Lightning in (LGPL-3.0 or GPL-3.0,
+  neither of which goes with GLideN64's GPL version 2 alone). Arch Linux ARM's package, labelled
+  GPL-2.0-only, has both. The options for them stay in the core's list with only the choices
+  this build has: RDP `gliden64`, RSP `hle` or `cxd4`.
+- **BIOS:** none. The core's 64DD (a libretro subsystem, which would need the drive's IPL ROM)
+  isn't offered: nibcase has no subsystems.
+- **Picture:** drawn by the GPU. The core asks for an OpenGL ES 3.0 context with a depth buffer,
+  no stencil, bottom-left origin; nibcase makes it (EGL, no window) and shows the frames as it
+  does PPSSPP's. 640 x 480 by default (the core's "4:3 Resolution"; the console's own is mostly
+  320 x 240), shown fitted to the panel, 4:3, smoothed.
+- **Controls** (with nibcase's default, the core's "Independent C-button Controls"): the stick
+  is the N64's stick (Stick as D-pad is off) and the D-pad its D-pad. B is A and Y is B, as the
+  two sit on an N64 pad; L is Z and R is R; X is C-Up, A is C-Down, L2 is C-Left and R2 is
+  C-Right; Select is the N64's L; Start is Start. Every one can be moved in the pause menu's
+  Buttons page.
+- **Saves:** the cart's EEPROM, SRAM and flash RAM, and the first pad's memory pak, are in one
+  `.srm` in the game's saves folder (296,960 bytes, always written). States are about 16.8 MB.
+- **Build:** `make platform=unix FORCE_GLES3=1 LLE=1 HAVE_THR_AL=0 HAVE_PARALLEL_RSP=0
+  HAVE_PARALLEL_RDP=0` with `-mcpu=cortex-a55`; the Makefile's own `-O3`. No patches.

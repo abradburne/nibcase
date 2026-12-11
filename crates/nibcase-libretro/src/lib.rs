@@ -916,10 +916,19 @@ impl Core {
         {
             self.run(0, [0; 2], false, 50)?;
         }
-        let loaded = self.call(|a| {
-            // SAFETY: read-only serialized bytes live throughout the synchronous call.
-            unsafe { (a.unserialize)(data.as_ptr().cast(), data.len()) }
-        });
+        let load = |core: &mut Self| {
+            core.call(|a| {
+                // SAFETY: read-only serialized bytes live throughout the synchronous call.
+                unsafe { (a.unserialize)(data.as_ptr().cast(), data.len()) }
+            })
+        };
+        let mut loaded = load(self);
+        // A core may refuse a state before its first frame without the quirk that says so
+        // (Mupen64Plus-Next starts its machine in the first retro_run): once more after one.
+        if !loaded && self.ctx.frames == 0 {
+            self.run(0, [0; 2], false, 50)?;
+            loaded = load(self);
+        }
         if loaded {
             Ok(())
         } else {

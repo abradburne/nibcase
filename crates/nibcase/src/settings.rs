@@ -49,13 +49,17 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// (960 x 544) by whole steps with square pixels, as every cartridge's is; its stick is the PSP's.
 /// An arcade board's picture is the shape of its cabinet's 4:3 monitor (3:4 for an upright one),
 /// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps.
+/// A Nintendo 64 game is drawn by the GPU at the size the core's 4:3 Resolution option says
+/// (640 x 480 by default, not the console's own 320 x 240), for a 4:3 television, the panel's
+/// own shape: it is fitted at the TV's shape and fills the panel whatever that size is (by whole
+/// steps 640 x 480 would stay at 1x). Its stick is the N64's.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(
             "scale",
             "Scale",
             &[("integer", "Integer"), ("fit", "Fit")],
-            if matches!(system, "GW" | "PS") {
+            if matches!(system, "GW" | "PS" | "N64") {
                 "fit"
             } else {
                 "integer"
@@ -65,7 +69,7 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "aspect",
             "Aspect",
             &[("square", "Square pixels"), ("tv", "Console TV shape")],
-            if matches!(system, "PS" | "ARCADE") {
+            if matches!(system, "PS" | "ARCADE" | "N64") {
                 "tv"
             } else {
                 "square"
@@ -91,12 +95,13 @@ pub fn frontend(system: &str) -> Vec<Def> {
             default: Some(true.into()),
         },
         // A PSP has an analog stick of its own: the stick is that, and the D-pad the D-pad.
+        // The Nintendo 64's pad too.
         Def {
             key: "stick".into(),
             label: "Stick as D-pad".into(),
             kind: Kind::Toggle,
             levels: Levels::CONSOLE_AND_GAME,
-            default: Some((system != "PSP").into()),
+            default: Some((!matches!(system, "PSP" | "N64")).into()),
         },
     ];
     if system == "PS" {
@@ -317,6 +322,21 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A Nintendo 64 game fills the 4:3 panel at the TV's shape, and the stick is its own.
+    #[test]
+    fn a_nintendo_64_game_is_fitted_and_keeps_its_stick() {
+        let default = |system: &str, key: &str| {
+            frontend(system)
+                .into_iter()
+                .find(|d| d.key == key)
+                .and_then(|d| d.default)
+        };
+        assert_eq!(default("N64", "scale"), Some(Value::from("fit")));
+        assert_eq!(default("N64", "aspect"), Some(Value::from("tv")));
+        assert_eq!(default("N64", "stick"), Some(false.into()));
+        assert_eq!(default("SFC", "scale"), Some(Value::from("integer")));
+        assert_eq!(default("SFC", "stick"), Some(true.into()));
+    }
     #[test]
     fn names_match_dslot() {
         for name in [

@@ -21,21 +21,51 @@ pub struct Table {
 /// The systems laid out by name. Mega Drive: the six-button pad's A, B, C on the DS+'s left,
 /// bottom and right face buttons (the row a Mega Drive pad has under the thumb), X, Y, Z on X,
 /// L and R, Mode on Select.
-pub const TABLES: &[Table] = &[Table {
-    system: "MD",
-    label: "Mega Drive",
-    keys: &[
-        (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
-        (RETRO_DEVICE_ID_JOYPAD_B, "B"),
-        (RETRO_DEVICE_ID_JOYPAD_A, "C"),
-        (RETRO_DEVICE_ID_JOYPAD_X, "X"),
-        (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
-        (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
-        (RETRO_DEVICE_ID_JOYPAD_SELECT, "Mode"),
-        (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
-    ],
-    required: &["A", "B", "C"],
-}];
+///
+/// Nintendo 64: ten buttons on the DS+'s ten, the stick the N64's and the D-pad its D-pad. A and
+/// B on the DS+'s bottom and left buttons (A is below and right of B on the pad, the thumb's two
+/// main buttons). Z, under the pad's grip and held with nearly everything, on L, and R on R: the
+/// two large shoulder buttons. The C buttons, a second diamond the DS+ has no room for: C-Up on
+/// the top button and C-Down on the right one (the two left over), C-Left and C-Right on L2 and
+/// R2 (the pair that turns the camera in most 3D games, one a hand). The pad's L, which few
+/// games use (the hand that would press it holds the stick), on Select. Used when the core names
+/// the four C buttons, which Mupen64Plus-Next does with Independent C-button Controls on
+/// (nibcase's default for it); with it off the core's own layout plays: C buttons on the face
+/// buttons while R2 is held.
+pub const TABLES: &[Table] = &[
+    Table {
+        system: "MD",
+        label: "Mega Drive",
+        keys: &[
+            (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
+            (RETRO_DEVICE_ID_JOYPAD_B, "B"),
+            (RETRO_DEVICE_ID_JOYPAD_A, "C"),
+            (RETRO_DEVICE_ID_JOYPAD_X, "X"),
+            (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
+            (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
+            (RETRO_DEVICE_ID_JOYPAD_SELECT, "Mode"),
+            (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
+        ],
+        required: &["A", "B", "C"],
+    },
+    Table {
+        system: "N64",
+        label: "Nintendo 64",
+        keys: &[
+            (RETRO_DEVICE_ID_JOYPAD_B, "A"),
+            (RETRO_DEVICE_ID_JOYPAD_Y, "B"),
+            (RETRO_DEVICE_ID_JOYPAD_X, "C-Up"),
+            (RETRO_DEVICE_ID_JOYPAD_A, "C-Down"),
+            (RETRO_DEVICE_ID_JOYPAD_L2, "C-Left"),
+            (RETRO_DEVICE_ID_JOYPAD_R2, "C-Right"),
+            (RETRO_DEVICE_ID_JOYPAD_L, "Z Trigger"),
+            (RETRO_DEVICE_ID_JOYPAD_R, "R Shoulder"),
+            (RETRO_DEVICE_ID_JOYPAD_SELECT, "L Shoulder"),
+            (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
+        ],
+        required: &["C-Up", "C-Down", "C-Left", "C-Right"],
+    },
+];
 
 /// A RetroPad id's name on the DS+ (its printed button), for the log.
 fn ds_name(id: u32) -> &'static str {
@@ -161,6 +191,8 @@ mod tests {
     const SELECT: u32 = RETRO_DEVICE_ID_JOYPAD_SELECT;
     const START: u32 = RETRO_DEVICE_ID_JOYPAD_START;
     const UP: u32 = RETRO_DEVICE_ID_JOYPAD_UP;
+    const L2: u32 = RETRO_DEVICE_ID_JOYPAD_L2;
+    const R2: u32 = RETRO_DEVICE_ID_JOYPAD_R2;
 
     fn press(layout: &Layout, ids: &[u32]) -> u16 {
         layout.apply(ids.iter().fold(0, |m, id| m | 1 << id))
@@ -209,6 +241,53 @@ mod tests {
         assert_eq!(press(&layout, &[Y, B]), 1 << Y | 1 << B);
         assert_eq!(press(&layout, &[X, L, R, SELECT]), 0);
         assert_eq!(press(&layout, &[START]), 1 << START);
+    }
+
+    /// Mupen64Plus-Next with Independent C-button Controls on names every button of the N64
+    /// pad (C-Left and C-Right on L and R, Z on L2, R on R2, L on Select): Z and R go to the
+    /// DS+'s L and R, the C buttons to X, A, L2 and R2, the pad's L to Select.
+    #[test]
+    fn a_nintendo_64_pad_is_laid_out_by_its_names() {
+        let core = described(&[
+            (B, "A Button"),
+            (Y, "B Button"),
+            (R, "C-Right"),
+            (L, "C-Left"),
+            (A, "C-Down"),
+            (X, "C-Up"),
+            (L2, "Z Trigger"),
+            (R2, "R Shoulder"),
+            (SELECT, "L Shoulder"),
+            (START, "Start"),
+        ]);
+        let layout = Layout::new("N64", &core);
+        assert_eq!(press(&layout, &[B, Y]), 1 << B | 1 << Y, "A and B");
+        assert_eq!(press(&layout, &[L]), 1 << L2, "L is Z");
+        assert_eq!(press(&layout, &[R]), 1 << R2, "R is R");
+        assert_eq!(press(&layout, &[X, A]), 1 << X | 1 << A, "C-Up, C-Down");
+        assert_eq!(press(&layout, &[L2]), 1 << L, "L2 is C-Left");
+        assert_eq!(press(&layout, &[R2]), 1 << R, "R2 is C-Right");
+        assert_eq!(press(&layout, &[SELECT, START]), 1 << SELECT | 1 << START);
+        assert_eq!(
+            layout.said,
+            "Nintendo 64 pad: B=A Y=B X=C-Up A=C-Down L2=C-Left R2=C-Right L=Z Trigger \
+             R=R Shoulder Select=L Shoulder Start=Start"
+        );
+        // With the option off the core names no C button (they are on the right stick, or the
+        // face buttons while R2 is held): it plays as the core lays it out.
+        let own = described(&[
+            (B, "A Button (C3)"),
+            (Y, "B Button (C2)"),
+            (A, "(C1)"),
+            (X, "(C4)"),
+            (R2, "C Buttons Mode"),
+            (L2, "Z Trigger"),
+        ]);
+        let layout = Layout::new("N64", &own);
+        assert_eq!(press(&layout, &[L, R2, A]), 1 << L | 1 << R2 | 1 << A);
+        assert!(layout
+            .said
+            .starts_with("Nintendo 64 (the core doesn't name"));
     }
 
     /// A core that doesn't name A, B and C plays as it lays itself out; so does a system

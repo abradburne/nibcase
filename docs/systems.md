@@ -15,6 +15,7 @@ game; disc systems never do.
 | SNES | `SFC` | `.sfc` `.smc` | Snes9x | **Non-commercial** (Snes9x licence) | `libretro-snes9x` (Arch Linux ARM) |
 | NES | `FC` | `.nes` `.unf` `.unif` | Nestopia UE | GPL-2.0 | `libretro-nestopia` (Arch Linux ARM) |
 | Famicom Disk System | `FDS` | `.fds` | Nestopia UE | GPL-2.0 | the same |
+| Nintendo 64 | `N64` | `.z64` `.n64` `.v64` | Mupen64Plus-Next (GLideN64, OpenGL ES 3) | GPL-2.0 | `libretro-mupen64plus-next-nibos`, pinned 8623e49 |
 | Mega Drive | `MD` | `.md` `.gen` `.bin` `.smd` | PicoDrive (BlastEm the other choice) | **Non-commercial** (PicoDrive licence); BlastEm GPL-3.0 | `libretro-picodrive`, pinned 1890c29; `libretro-blastem` (Arch Linux ARM) |
 | Mega-CD / Sega CD | `SEGACD` | `.chd` `.cue` (+ its tracks) `.iso` `.m3u` | PicoDrive | **Non-commercial** (PicoDrive licence) | `libretro-picodrive`, pinned 1890c29 |
 | 32X | `32X` | `.32x` | PicoDrive | **Non-commercial** (PicoDrive licence) | the same |
@@ -35,7 +36,7 @@ game; disc systems never do.
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-mupen64plus-next`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -164,6 +165,58 @@ different conversion of a unit is drawn whole, never cut wrongly.
   percentile is about 14.7 ms: occasional frames cost nearly a whole frame. Not yet profiled
   (disc reads and recompiling are suspected); a race not yet measured. Enhanced resolution is
   left off until this is understood. See [validation](validation.md).
+
+### Nintendo 64
+
+Not yet run on the RG DS+: what follows was checked in an aarch64 VM on Mesa's software drivers
+([validation](validation.md)). Its speed on the device isn't known.
+
+- **Games:** a cart's dump as `.z64` (the cart's own byte order), `.n64` (each word reversed) or
+  `.v64` (each pair swapped), or a `.zip` of one; the core reads all three.
+- **No BIOS.** The core's 64DD (a libretro subsystem, which would need the drive's IPL ROM)
+  isn't offered.
+- **The core:** Mupen64Plus-Next built pinned for OpenGL ES 3 (`packaging/cores/mupen64plus-next`):
+  GLideN64 draws, the aarch64 recompiler runs the CPU, the RSP is HLE (or cxd4's, the RSP Mode
+  option). Arch Linux ARM's package is built for desktop OpenGL, which the DS+'s GPU doesn't
+  make. Angrylion's software renderer and paraLLEl-RSP are left out of the build for their
+  licences (the package's README says which).
+- **The GPU:** the second core that draws with it, on PPSSPP's path with no change: it asks for
+  an OpenGL ES 3.0 context with a depth buffer and no stencil, its origin at the bottom left.
+- **Screen:** drawn at the core's 4:3 Resolution, 640 x 480 by default (most games' own picture
+  is 320 x 240), fitted to the panel at the TV's shape, which is the panel's, and smoothed: Scale
+  is Fit and Aspect is TV by default, since by whole steps 640 x 480 would stay at 1x. The core's
+  own 16:9 choices are the options' to make.
+- **Controls** (the Buttons page moves each):
+
+  | RG DS+ | Nintendo 64 | |
+  |---|---|---|
+  | Stick | Control Stick | Stick as D-pad is off by default |
+  | D-pad | D-pad | |
+  | B | A | the lower of the two, as on the pad |
+  | Y | B | to its left, as on the pad |
+  | X | C-Up | |
+  | A | C-Down | |
+  | L2 | C-Left | the pair most used as a camera's left and right |
+  | R2 | C-Right | |
+  | L | Z | the trigger under the stick hand |
+  | R | R | |
+  | Select | L | few games use it |
+  | Start | Start | |
+
+  The N64 pad has ten buttons and a stick besides its D-pad and Start; the DS+ has one stick, so
+  the C buttons can't be the right stick, the core's own place for them. nibcase turns the
+  core's Independent C-button Controls on (`HANDHELD_DEFAULTS`), which gives every N64 button a
+  button of its own, and lays them out by their names (`layout.rs`). With that option turned
+  off the core's own layout plays: C buttons on the face buttons while R2 is held.
+- **Saves:** EEPROM, SRAM, flash RAM and the first pad's memory pak in one `.srm`. A state is
+  about 16.8 MB. The core refuses a state before its first frame, so nibcase runs one frame
+  before resuming.
+- **Hidden options** (`HIDDEN_OPTIONS`): the paks of pads two to four (one player), and the
+  Threaded Renderer, which draws from a thread of the core's own and crashed in the VM. Rumble
+  isn't passed on (nibcase has no rumble interface for cores), so the Rumble Pak choice of the
+  first pad's pak does nothing.
+- **RetroAchievements:** not earned yet. [RetroAchievements](retroachievements.md) says what
+  was checked and what is missing (nibkit's console list has no Nintendo 64).
 
 ### PSP
 

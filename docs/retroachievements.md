@@ -17,6 +17,7 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | PSP | yes (placard not yet seen) | four owned CSOs identified, each a game the service knows (LocoRoco: 10523); the memory mapped as below in a VM; a game's placard still to see on the DS+ |
 | Master System, Neo Geo Pocket, WonderSwan, PC Engine | not yet | only homebrew to hand, which the service doesn't know: signed in, identified, the memory mapped, "does not recognise this dump" |
 | SG-1000, Disk System, PC Engine CD | not yet | no game with a set to hand |
+| Nintendo 64 | not yet | nibkit's nib-cheevos has no Nintendo 64 in its console list; the memory was looked at in a VM (below) |
 | Game & Watch | no | rcheevos 12.4 has no hash rule for `.mgw` units |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
@@ -108,3 +109,27 @@ service refused. A UMD is identified by rhash's rule, its `PARAM.SFO` and `EBOOT
 a CSO (nib-cheevos' CSO reader) or a DVD CHD (its CHD reader); a PSN download by its whole
 `EBOOT.PBP`. rcheevos' only rule for PPSSPP is that cheats be off: the option is hidden. The core
 has RetroAchievements of its own built in, unused: nibcase's session is the one signed in.
+
+## The Nintendo 64
+
+Not earned, and it can't be yet: nib-cheevos' console list (`nib-cheevos/src/hash.rs`, up to nibkit 0.6.1)
+has no `N64`, so nibcase has no console to give the session. That is nibkit's to add (rcheevos'
+`RC_CONSOLE_NINTENDO_64`, 2, for `.z64`, `.n64` and `.v64`); nothing here works around it.
+
+What was checked, in an aarch64 VM with free test programs (`nibcase-test`, no session):
+
+- **The hash:** rhash's rule for the Nintendo 64 takes the whole cart in the `.z64` byte order,
+  turning a `.v64` or `.n64` round by its first byte (0x80, 0x37, 0x40). The dumps tried were
+  `.z64`-ordered (`80 37 12 40`).
+- **The memory:** rcheevos' Nintendo 64 is three regions of system RAM at 0x80000000 (2 MiB,
+  2 MiB and the Expansion Pak's 4 MiB). Mupen64Plus-Next gives a memory map once (18
+  descriptors, the first `start=0x80000000 len=0x800000 select=0x20000000`), and its system RAM
+  (`RETRO_MEMORY_SYSTEM_RAM`) is 8,388,608 bytes, so the regions can be laid over it. The core
+  holds that memory as the host's 32-bit words (the first bytes of a cart that begins
+  `3c 0b b0 00` read `00 b0 0b 3c`) and doesn't flag it big-endian; `rc_libretro.c` has no rule
+  for this core. Whether the service's sets address the memory in that order is not known
+  from here: the first achievement that unlocks, or doesn't, says.
+
+To do once nib-cheevos knows the console: play an owned game with a set through DSlot (signed
+in, `NIBCASE_DEBUG=cheevos`), see the placard and one unlock, then add `System::N64` to
+`System::achievements`.

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Nintendo 64**, through Mupen64Plus-Next (`nibcase-mupen64plus-next`, with
+  `libretro-mupen64plus-next-nibos`, built pinned for OpenGL ES 3 from
+  `packaging/cores/mupen64plus-next`): carts in `Roms/N64` (`.z64`, `.n64`, `.v64`, or a zip of
+  one), no BIOS. Drawn by the GPU on PPSSPP's path, fitted to the panel at 4:3; the stick is
+  the N64's, and its buttons have a layout of their own (A and B on B and Y, Z and R on L and R,
+  the C buttons on X, A, L2 and R2, the N64's L on Select). **Not yet run on the RG DS+**: its
+  speed there isn't known. RetroAchievements wait for nibkit's console list.
+- A state a core refuses before its first frame is tried again after one frame (Mupen64Plus-Next
+  refuses, without the quirk that says so, and a game's resume point was skipped).
+
 ## 0.3.2
 
 - Cargo.lock names the workspace's crates at its version: 0.3.1's still had nibcase-libretro and

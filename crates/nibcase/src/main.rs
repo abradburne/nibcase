@@ -881,8 +881,9 @@ fn player(
     // Game & Watch: the unit's photograph scaled smoothly, cut at its hinge or with touch buttons
     // under it (unit.rs); the core's Select / Start hand followed through every press.
     let watch = prefs.system == "GW";
-    // Photographs (Game & Watch) and PlayStation's changing resolutions are scaled smoothly.
-    s.smooth = watch || prefs.system == "PS";
+    // Photographs (Game & Watch) and PlayStation's changing resolutions are scaled smoothly;
+    // so is a Nintendo 64's picture, fitted to the panel from whatever size the GPU drew it.
+    s.smooth = watch || matches!(prefs.system.as_str(), "PS" | "N64");
     let mut keys = unit::Keys::new(&prefs.name);
     let mut card: Option<Vec<bool>> = None;
     // Screen only: the Selects to the core's Zoom when it is zoomed (pressed again to unzoom).

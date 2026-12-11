@@ -201,6 +201,26 @@ fn button_descriptions_and_the_pointer_reach_the_core() {
     assert_eq!(pointer(&mut core), (-16000, 12000, 0));
 }
 
+/// Mode 12 refuses a state before its first frame and doesn't say so (Mupen64Plus-Next): the
+/// state is tried again after one frame, as a resume point is loaded before any has run.
+#[test]
+fn a_state_refused_before_the_first_frame_is_loaded_after_it() {
+    let _lock = SERIAL.lock().unwrap();
+    let mut core = Core::open(config()).unwrap();
+    core.load_game(&game(12)).unwrap();
+    for _ in 0..3 {
+        core.run(0, [0; 2], false, 50).unwrap();
+    }
+    let state = core.serialize().unwrap();
+    drop(core);
+    let mut core = Core::open(config()).unwrap();
+    core.load_game(&game(12)).unwrap();
+    core.unserialize(&state).unwrap();
+    assert_eq!(core.serialize().unwrap(), state);
+    // A state the core refuses after a frame too is still refused.
+    assert!(core.unserialize(&[0; 3]).is_err());
+}
+
 #[test]
 fn a_core_without_states_says_so() {
     let _lock = SERIAL.lock().unwrap();

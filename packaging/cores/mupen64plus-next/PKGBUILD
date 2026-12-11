@@ -1,0 +1,41 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# Arch Linux ARM's libretro-mupen64plus-next is built for desktop OpenGL (it asks for a 3.3 core
+# profile, which Panfrost on the RG DS+'s Mali-G52 doesn't make) and, though labelled
+# GPL-2.0-only, holds the Angrylion renderer (MAME licence: non-commercial) and paraLLEl-RSP
+# with GNU Lightning (LGPL-3.0, with GLideN64's GPL version 2). This builds the core for OpenGL
+# ES 3 with GLideN64 alone and the aarch64 recompiler, and leaves both out.
+pkgname=libretro-mupen64plus-next-nibos
+pkgver=20261124
+pkgrel=1
+pkgdesc='Mupen64Plus-Next (Nintendo 64) libretro core for nibOS, GLideN64 on OpenGL ES 3 with the aarch64 recompiler'
+arch=(aarch64)
+url='https://github.com/libretro/mupen64plus-libretro-nx'
+license=(GPL-2.0-only GPL-2.0-or-later CC0-1.0)
+depends=(gcc-libs glibc libglvnd)
+makedepends=(git)
+provides=(libretro-mupen64plus-next)
+conflicts=(libretro-mupen64plus-next)
+source=("mupen64plus-libretro-nx::git+https://github.com/libretro/mupen64plus-libretro-nx.git#commit=8623e490a8773fcb6c10f424cebbdb0ac44e88ea")
+sha256sums=('SKIP')
+build() {
+    # platform=unix on aarch64 takes the aarch64 recompiler by itself. FORCE_GLES3: GLideN64 for
+    # OpenGL ES 3 (libGLESv2), the context nibcase makes. LLE=1 adds cxd4's RSP (CC0), for
+    # programs whose RSP code the HLE one doesn't know. HAVE_THR_AL (Angrylion), HAVE_PARALLEL_RSP
+    # and HAVE_PARALLEL_RDP (Vulkan) stay off. The Makefile adds its own -O3 after these flags;
+    # makepkg's hardening flags are left out of the recompiler's and the renderer's hot loops.
+    CFLAGS='-mcpu=cortex-a55' CXXFLAGS='-mcpu=cortex-a55' \
+        make -C "$srcdir/mupen64plus-libretro-nx" platform=unix FORCE_GLES3=1 LLE=1 \
+        HAVE_THR_AL=0 HAVE_PARALLEL_RSP=0 HAVE_PARALLEL_RDP=0 -j"$(nproc)"
+}
+package() {
+    cd "$srcdir/mupen64plus-libretro-nx"
+    install -Dm755 mupen64plus_next_libretro.so "$pkgdir/usr/lib/libretro/mupen64plus_next_libretro.so"
+    # The core's own (GPL-2.0), and each part's built into it: Mupen64Plus' core and its HLE RSP
+    # (GPL-2.0-or-later), GLideN64 (GPL version 2) with the code it took in, cxd4's RSP (CC0).
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 mupen64plus-core/LICENSES "$pkgdir/usr/share/licenses/$pkgname/LICENSES.mupen64plus-core"
+    install -Dm644 mupen64plus-rsp-hle/LICENSES "$pkgdir/usr/share/licenses/$pkgname/LICENSES.mupen64plus-rsp-hle"
+    install -Dm644 mupen64plus-rsp-cxd4/COPYING "$pkgdir/usr/share/licenses/$pkgname/COPYING.cxd4"
+    install -Dm644 GLideN64/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.GLideN64"
+    cp -r GLideN64/licenses "$pkgdir/usr/share/licenses/$pkgname/GLideN64"
+}

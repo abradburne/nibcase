@@ -535,3 +535,68 @@ it; 12.3, 12.4, 12.5 ms with it, every frame then on the panel's refresh (16.68 
 - **Not yet checked:** a Mega-CD disc (no BIOS here), a 32X game and a Pico game;
   RetroAchievements through PicoDrive (its description declares MD and GG, which were
   checked through BlastEm and Gearsystem, not PicoDrive).
+
+## Nintendo 64 through Mupen64Plus-Next (2026-12-11)
+
+**Not run on the RG DS+.** Everything here is from the `rgbuild` VM (aarch64 Arch Linux ARM on
+Apple silicon, Mesa 26.2.4's software drivers). The times are the VM's and say only that it
+runs; nothing here says it is fast enough on the Cortex-A55.
+
+- **Core:** `libretro-mupen64plus-next-nibos` 20261124-1, built by
+  `packaging/cores/mupen64plus-next/PKGBUILD` at 8623e49: "Mupen64Plus-Next 3.0-GLES3 8623e490",
+  linked to `libEGL` and `libGLESv2`. Its description: 61 options, `[systems] N64`, no
+  achievements; the RDP choice is GLideN64 alone, the RSP's HLE or cxd4.
+- **Candidates looked at first:** Arch Linux ARM's `libretro-mupen64plus-next` (1:20261022) asks
+  for an OpenGL 3.3 core profile and its `libretro-parallel-n64` (20261023) for 4.3 core; both
+  load and draw in the VM on llvmpipe's desktop GL, and neither can have its context from
+  Panfrost. ParaLLEl N64 was not taken further.
+- **The context:** the pinned build asks for `RETRO_HW_CONTEXT_OPENGLES3` (ES 3.0), depth, no
+  stencil, bottom-left origin, cached context; nibcase's path for PPSSPP made it unchanged.
+- **Test programs** (PeterLemon's N64 tests, Unlicense, fetched for the runs, not committed),
+  `nibcase-test --bench CORE GAME --system N64 --state-check`:
+  - llvmpipe (OpenGL ES 3.2), a program that draws with the CPU, 600 frames:
+    `HelloWorldCPU ... size=640x480 video=b1c5471c45bfc325 p50_ms=12.3927`, "state-check: video
+    and audio continuation match"; the picture is the right way up.
+  - softpipe (OpenGL ES 3.1), programs that draw through the RDP, 120 frames each, every one
+    "video and audio continuation match": CubeFillTriangle (`video=9aab20d931d34c15`),
+    Cycle1ShadeTriangle, Cycle1TextureTriangle and HelloWorldRDP (`video=bd8cde6eea2a66e5`
+    each), and the N64NICCC demo (`video=742a0703fa4da325`).
+- **llvmpipe crashes on the RDP programs** with this build (SIGSEGV inside llvmpipe's own
+  compiled shader code, with one thread and with the draw module's LLVM off too), which is why
+  they were run on softpipe. Arch's desktop-GL build doesn't crash there. Taken as the VM
+  driver's fault with GLideN64's OpenGL ES shaders; Panfrost is a different driver and has to
+  be seen.
+- **One picture is in doubt:** on softpipe this build draws CubeFillTriangle's six cubes black
+  on yellow (their outlines right), where Arch's desktop-GL build draws them in colours on
+  both software drivers. The shade, texture and RDP-text programs give one and the same frame
+  (yellow, nothing else) on both builds, so they don't settle it. Either softpipe's OpenGL ES
+  or GLideN64's ES path: **run the cube on the DS+ and look for coloured faces.**
+- **Options tried** on N64NICCC (softpipe, 90 frames, state-check matching each time): RSP cxd4;
+  CPU core cached interpreter and pure interpreter; 4:3 Resolution 320x240 (`size=320x240`) and
+  960x720 (`size=960x720`). A value this build doesn't have (RSP parallel, RDP angrylion) is
+  refused by `nibcase-test`. With an earlier build of the same commit, the Threaded Renderer
+  ran 90 frames and then crashed (SIGSEGV): the option is hidden.
+- **Input:** the core reads joypad buttons 0 to 15 one by one and the left stick (and the right,
+  which nibcase answers as centred). In the Input test program held D-pad directions move its
+  dot.
+- **The player** (SDL's dummy drivers, `--frames 180 --screenshot`): exit 0; the log's
+  `buttons: Nintendo 64 pad: B=A Y=B X=C-Up A=C-Down L2=C-Left R2=C-Right L=Z Trigger R=R
+  Shoulder Select=L Shoulder Start=Start`; the picture on the top panel; an `.auto.state`
+  (16,796,139 bytes) and an `.srm` (296,960 bytes) in the saves folder. The core wrote nothing
+  into the system folder.
+- **SIGTERM and resume:** the player ended with 0 and left the state and the `.srm`; the next
+  start resumed. Before the change to `Core::unserialize` it said "resume skipped: core
+  rejected the save state": the core refuses a state before its first frame.
+- **Environment calls the core makes that nibcase doesn't have:** subsystems (34), the perf
+  interface (28), rumble (23) and one of its own (8388611); it goes on without each.
+- **Not checked:** anything on Panfrost (speed, GLideN64's shaders, the cube's colours); a
+  commercial game (none may be fetched; the test programs are tiny); a libdragon program; a
+  game that saves (EEPROM, SRAM, flash, memory pak) across a restart; a `.v64` or `.n64` dump
+  and a zip through the core (the three names are recognised; the test dumps are `.z64` order
+  under the name `.N64`); sound (the test programs are silent: every audio hash is the empty
+  one); RetroAchievements (see [RetroAchievements](retroachievements.md)).
+- **For the device, in this order:** install both packages; run the cube in the player and look
+  at it; then time owned games in the player with `NIBCASE_DEBUG=frames` (a `--bench` reads
+  every frame back, about 10 ms more on Panfrost, as the PSP showed) at 4:3 Resolution 320x240,
+  640x480 and 960x720, and choose the default from that; if a game is over the frame, try
+  the frame-buffer options (Copy colour/depth buffer to RDRAM off) before anything else.
