@@ -8,7 +8,7 @@ To add a system or a core, see [adding a core](adding-a-core.md).
 
 Folders are the stock OS's names, under `Roms/` on either card; saves go in
 `Saves/<folder>/<game>/` on the game's card. Cartridge systems also take a `.zip` holding one
-game; disc systems never do.
+game (the Atari 2600 aside); disc systems never do.
 
 | System | Folder | Files | Core | Core licence | Core package |
 |---|---|---|---|---|---|
@@ -173,7 +173,8 @@ different conversion of a unit is drawn whole, never cut wrongly.
 
 ### Atari 2600
 
-- **Carts:** `.a26`, or `.bin` in `Roms/A2600`, or zipped. No BIOS. The core knows a cart's
+- **Carts:** `.a26`, or `.bin` in `Roms/A2600`; not zipped (Stella goes by the file's name
+  and refuses a cart handed over from a zip). No BIOS. The core knows a cart's
   hardware (its bank switching, its controllers, its television standard) from its bytes and
   its own list of games.
 - **The console's switches** are on the DS+'s buttons, and the Play page lists them: Select is

@@ -591,6 +591,9 @@ costs on the DS+'s Cortex-A55.
   Play page with its Controls list. SIGTERM after 3 s: exit 0 and a resume state written
   (`2048.auto.state` 5,785 bytes, `Smoke.auto.state` 57,072 for the 7800), read again by the
   next run.
+- **Zips:** `Smoke.a78.zip` plays through ProSystem. Stella refuses a zipped cart, `.a26` or
+  `.bin` inside (`ERROR: Unrecognized ROM file type`: nibcase hands a cart core the bytes
+  under the zip's name, and Stella goes by the name), so the Atari 2600 takes no zips.
 - **Descriptions** (`nibcase-test --describe`): Stella's 11 options and ProSystem's 4 are
   declared for `A2600` and `A7800`, priority 100, no `[achievements]`.
 - **Stella prints "File open/read error"** once at load on stderr; the game plays. Not looked

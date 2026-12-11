@@ -437,8 +437,9 @@ impl System {
     }
     pub fn takes(self, path: &Path) -> bool {
         path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-            // Discs aren't played from inside a zip.
-            (e.eq_ignore_ascii_case("zip") && !self.discs())
+            // Discs aren't played from inside a zip. Nor are Atari 2600 carts: Stella knows a
+            // cart by its file name's ending, and refuses one handed over under the zip's.
+            (e.eq_ignore_ascii_case("zip") && !self.discs() && self != Self::Atari2600)
                 || (e.eq_ignore_ascii_case("7z") && self.sets())
                 || self.extensions().iter().any(|x| e.eq_ignore_ascii_case(x))
         })
@@ -762,9 +763,7 @@ mod tests {
     fn atari_2600_and_7800() {
         for (name, system) in [
             ("Coast.a26", System::Atari2600),
-            ("Coast.A26.zip", System::Atari2600),
             ("/Roms/A2600/Coast.bin", System::Atari2600),
-            ("/Roms/A2600/Coast.zip", System::Atari2600),
             ("Coast.a78", System::Atari7800),
             ("/Roms/A7800/Coast.bin", System::Atari7800),
             ("/Roms/A7800/Coast.zip", System::Atari7800),
@@ -787,9 +786,12 @@ mod tests {
         for system in [System::Atari2600, System::Atari7800] {
             assert_eq!(system.bios(), None);
             assert!(system.optional_bios().is_empty() && !system.discs());
-            assert!(system.takes(Path::new("Coast.zip")));
             assert!(!controls(system).is_empty());
         }
+        // Stella refuses a zipped cart (it goes by the file's name); ProSystem plays one.
+        assert!(!System::Atari2600.takes(Path::new("/Roms/A2600/Coast.zip")));
+        assert!(System::Atari2600.takes(Path::new("/Roms/A2600/Coast.BIN")));
+        assert!(System::Atari7800.takes(Path::new("/Roms/A7800/Coast.zip")));
         assert!(controls(System::Snes).is_empty());
     }
 }

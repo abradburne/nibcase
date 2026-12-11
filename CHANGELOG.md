@@ -6,7 +6,7 @@
   pinned at its 7.0c release) and ProSystem (`nibcase-prosystem`, with `libretro-prosystem`
   built pinned at 8a88014), both GPL-2.0-or-later: `.a26` carts in `Roms/A2600` and `.a78`
   carts in `Roms/A7800`, or `.bin` in those folders (a `.bin` elsewhere stays the Mega
-  Drive's). No BIOS needed; the 7800's is the player's to add. The 2600 is shown at the
+  Drive's); a 7800 cart may be zipped, a 2600 cart not (Stella refuses it). No BIOS needed; the 7800's is the player's to add. The 2600 is shown at the
   television's shape as the core gives it, each of its wide pixels 6 x 3 on the panel (960 x
   684); the 7800 with square pixels (960 x 669). The 2600's TV type switch, which Stella has on
   buttons the RG DS+ lacks, is on X (Color) and Y (Black & white), and the Play page lists both

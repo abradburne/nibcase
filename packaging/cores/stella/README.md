@@ -3,7 +3,7 @@
 The core is a separate package, `libretro-stella`, built from this directory's PKGBUILD: Stella's
 own libretro port at its 7.0c release (GPL-2.0-or-later; the licence is installed with the core).
 Installing it with `nibcase-stella` registers its options with DSlot for Atari 2600 carts in
-`Roms/A2600`: `.a26`, or `.bin` there (a `.bin` elsewhere is a Mega Drive cart), or zipped. No
+`Roms/A2600`: `.a26`, or `.bin` there (a `.bin` elsewhere is a Mega Drive cart); not zipped. No
 BIOS. No ROMs are distributed.
 
 - **Console switches:** Select is Game Select and Start is Game Reset; L and R put the left and
