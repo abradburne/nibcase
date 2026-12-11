@@ -60,6 +60,16 @@ pub enum System {
     /// Atari 7800 ProSystem: `.a78` carts (with their header), or `.bin` in its folder, `A7800`.
     /// The BIOS is the player's own and not needed (the core starts a cart without it).
     Atari7800,
+    /// Coleco's ColecoVision: carts as `.col`, `.rom` or `.bin` (the last two known by their
+    /// folder, `COLECO`). The player's `colecovision.rom` in `BIOS/`.
+    ColecoVision,
+    /// Mattel's Intellivision: carts as `.int`, `.bin` or `.rom` (the last two known by their
+    /// folder, `INTV`). The player's `exec.bin` and `grom.bin` in `BIOS/`, both
+    /// ([`System::bios_with`]).
+    Intellivision,
+    /// GCE's Vectrex: carts as `.vec`, `.gam` or `.bin` (the last known by its folder,
+    /// `VECTREX`). No BIOS file: the core has the system ROM in it.
+    Vectrex,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -152,6 +162,18 @@ pub const CORES: &[CoreSpec] = &[
         name: "prosystem",
         systems: &[System::Atari7800],
     },
+    CoreSpec {
+        name: "gearcoleco",
+        systems: &[System::ColecoVision],
+    },
+    CoreSpec {
+        name: "freeintv",
+        systems: &[System::Intellivision],
+    },
+    CoreSpec {
+        name: "vecx",
+        systems: &[System::Vectrex],
+    },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
 /// and so does the player without `--core` ([`System::default_core`]). 100; PicoDrive 90, below
@@ -187,6 +209,30 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
         &[("pokemini_video_scale", "5x")],
     ),
 ];
+pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "ppsspp",
+        &[
+            // nibcase's context is OpenGL ES; there is no Vulkan to try first.
+            ("ppsspp_backend", "opengl"),
+            // The 32 MB PSP-1000, which every UMD game runs on: a state is half the size (the
+            // core's states hold the PSP's memory whole; over 64 MiB they aren't kept).
+            ("ppsspp_psp_model", "psp_1000"),
+        ],
+    ),
+    (
+        "vecx",
+        &[
+            // The Vectrex's upright 33:41 screen at the panel's 768 rows: the vectors are
+            // drawn at the size they are shown, one to one (the core's 824x1024 would be
+            // scaled down). Not yet measured on the device (docs/validation.md).
+            ("vecx_res_hw", "618x768"),
+            // Software rendering, the player's choice or the core's when it gets no GPU
+            // context: 660x820, just over the panel's rows, rather than 330x410 doubled.
+            ("vecx_res_multi", "2"),
+        ],
+    ),
+];
 
 /// Core options never shown, in the player's menu or DSlot's, by core: keys, or the start of
 /// keys ending in `*`. PPSSPP's networking (a MAC address and a server's address digit by digit,
@@ -216,6 +262,32 @@ pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
     ),
     ("mednafen_vb", &["vb_vr", "vb_right_analog_to_digital"]),
     ("pokemini", &["pokemini_rumble_lv"]),
+];
+pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
+    (
+        "ppsspp",
+        &[
+            "ppsspp_backend",
+            "ppsspp_cheats",
+            "ppsspp_change_mac_address*",
+            "ppsspp_pro_ad_hoc_server_address*",
+            "ppsspp_change_pro_ad_hoc_server_address",
+            "ppsspp_enable_builtin_pro_ad_hoc_server",
+            "ppsspp_enable_wlan",
+            "ppsspp_wlan_channel",
+            "ppsspp_enable_upnp",
+            "ppsspp_upnp_use_original_port",
+            "ppsspp_port_offset",
+            "ppsspp_forced_first_connect",
+            "ppsspp_minimum_timeout",
+        ],
+    ),
+    // Gearcoleco's ADAM computer (no ADAM tapes or disks are registered, and there is no
+    // keyboard) and its spinners (read from a mouse nibcase doesn't have).
+    ("gearcoleco", &["gearcoleco_adam_*", "gearcoleco_spinner*"]),
+    // FreeIntv's keypad drawn beside the game and pressed with a pointer: it would be on the
+    // top panel, which isn't the touch one, and halve the game's size.
+    ("freeintv", &["freeintv_multiscreen_overlay"]),
 ];
 
 /// Whether a core's option is never shown ([`HIDDEN_OPTIONS`]).
@@ -281,7 +353,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 27] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -306,6 +378,9 @@ impl System {
         Self::Supervision,
         Self::Atari2600,
         Self::Atari7800,
+        Self::ColecoVision,
+        Self::Intellivision,
+        Self::Vectrex,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -337,6 +412,9 @@ impl System {
             Self::Supervision => "SUPERVISION",
             Self::Atari2600 => "A2600",
             Self::Atari7800 => "A7800",
+            Self::ColecoVision => "COLECO",
+            Self::Intellivision => "INTV",
+            Self::Vectrex => "VECTREX",
         }
     }
     pub fn label(self) -> &'static str {
@@ -365,6 +443,9 @@ impl System {
             Self::Supervision => "Supervision",
             Self::Atari2600 => "Atari 2600",
             Self::Atari7800 => "Atari 7800",
+            Self::ColecoVision => "ColecoVision",
+            Self::Intellivision => "Intellivision",
+            Self::Vectrex => "Vectrex",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -401,6 +482,10 @@ impl System {
             // .bin is the Mega Drive's outside these folders: the folder decides.
             Self::Atari2600 => &["a26", "bin"],
             Self::Atari7800 => &["a78", "bin"],
+            // .bin is the Mega Drive's outside these three folders, .rom the ColecoVision's.
+            Self::ColecoVision => &["col", "rom", "bin"],
+            Self::Intellivision => &["int", "bin", "rom"],
+            Self::Vectrex => &["vec", "gam", "bin"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -478,7 +563,19 @@ impl System {
             Self::Lynx => Some("lynxboot.img"),
             Self::PcEngineCd => Some("syscard3.pce"),
             Self::DiskSystem => Some("disksys.rom"),
+            Self::ColecoVision => Some("colecovision.rom"),
+            // The Executive ROM; its Graphics ROM is needed too ([`System::bios_with`]).
+            Self::Intellivision => Some("exec.bin"),
             _ => None,
+        }
+    }
+    /// The BIOS files it needs in `BIOS/` beside [`System::bios`]'s, every one of them, in the
+    /// same folder: the Intellivision's Graphics ROM beside its Executive ROM (FreeIntv's
+    /// names).
+    pub fn bios_with(self) -> &'static [&'static str] {
+        match self {
+            Self::Intellivision => &["grom.bin"],
+            _ => &[],
         }
     }
     /// The BIOS files it can't start without, one of which must be in `BIOS/`: the Mega-CD's,
@@ -717,6 +814,73 @@ mod tests {
             .map(System::id)
             .collect();
         assert_eq!(earning, ["SFC", "FC", "MD", "GG", "LYNX", "PS", "PSP"]);
+    }
+    #[test]
+    fn colecovision_intellivision_and_vectrex() {
+        for (system, core, names) in [
+            (
+                System::ColecoVision,
+                "gearcoleco",
+                vec![
+                    "Coast.col",
+                    "Coast.COL.zip",
+                    "/Roms/COLECO/Coast.rom",
+                    "/Roms/COLECO/Coast.bin",
+                    "/Roms/COLECO/Coast.zip",
+                    // Outside the three folders a .rom is taken for a ColecoVision cart.
+                    "Coast.rom",
+                ],
+            ),
+            (
+                System::Intellivision,
+                "freeintv",
+                vec![
+                    "Coast.int",
+                    "/Roms/INTV/Coast.bin",
+                    "/Roms/INTV/Coast.rom",
+                    "/Roms/INTV/Coast.zip",
+                ],
+            ),
+            (
+                System::Vectrex,
+                "vecx",
+                vec![
+                    "Coast.vec",
+                    "Coast.gam",
+                    "/Roms/VECTREX/Coast.bin",
+                    "/Roms/VECTREX/Coast.zip",
+                ],
+            ),
+        ] {
+            assert_eq!(System::from_id(system.id()), Some(system));
+            for name in names {
+                assert_eq!(System::from_rom(Path::new(name)), Some(system), "{name}");
+            }
+            assert_eq!(system.default_core(), core);
+            let library = format!("/usr/lib/libretro/{core}_libretro.so");
+            assert_eq!(System::of_core(Path::new(&library)), [system]);
+            assert!(!system.discs() && system.takes(Path::new("Coast.zip")));
+        }
+        // A .bin outside those folders stays the Mega Drive's.
+        assert_eq!(
+            System::from_rom(Path::new("Coast.bin")),
+            Some(System::MegaDrive)
+        );
+        // The ColecoVision needs one BIOS file, the Intellivision two, the Vectrex none.
+        assert_eq!(System::ColecoVision.bios(), Some("colecovision.rom"));
+        assert!(System::ColecoVision.bios_with().is_empty());
+        assert_eq!(System::Intellivision.bios(), Some("exec.bin"));
+        assert_eq!(System::Intellivision.bios_with(), ["grom.bin"]);
+        assert_eq!(System::Vectrex.bios(), None);
+        assert!(System::Lynx.bios_with().is_empty());
+        // The Vectrex's picture at the panel's rows; options that can't work are hidden.
+        assert_eq!(handheld_default("vecx", "vecx_res_hw"), Some("618x768"));
+        assert_eq!(handheld_default("vecx", "vecx_use_hw"), None);
+        assert!(hidden_option("gearcoleco", "gearcoleco_adam_disk_drive"));
+        assert!(hidden_option("gearcoleco", "gearcoleco_spinners"));
+        assert!(!hidden_option("gearcoleco", "gearcoleco_overscan"));
+        assert!(hidden_option("freeintv", "freeintv_multiscreen_overlay"));
+        assert!(!hidden_option("freeintv", "default_p1_controller"));
     }
     #[test]
     fn a_cores_environment_is_added_to() {

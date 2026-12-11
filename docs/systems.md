@@ -36,6 +36,9 @@ game (the Atari 2600 aside); disc systems never do.
 | Watara Supervision | `SUPERVISION` | `.sv` `.bin` | Potator | Public domain (Unlicense) | `libretro-potator`, pinned 227c5f6 |
 | Atari 2600 | `A2600` | `.a26` `.bin` | Stella | GPL-2.0-or-later | `libretro-stella`, pinned c4016ea (Stella 7.0c) |
 | Atari 7800 | `A7800` | `.a78` `.bin` | ProSystem | GPL-2.0-or-later | `libretro-prosystem`, pinned 8a88014 |
+| ColecoVision | `COLECO` | `.col` `.rom` `.bin` | Gearcoleco | GPL-3.0 | `libretro-gearcoleco`, pinned c6412a6 |
+| Intellivision | `INTV` | `.int` `.bin` `.rom` | FreeIntv | GPL-2.0-or-later | `libretro-freeintv`, pinned 23fdc03 |
+| Vectrex | `VECTREX` | `.vec` `.gam` `.bin` | vecx | GPL-3.0; **non-commercial** as built (the Vectrex's system ROM is in it) | `libretro-vecx`, pinned dccff54 |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
@@ -43,6 +46,7 @@ Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-beetle-vb`, `nibcase-pokemini`, `nibcase-potator`), which depends on the core's and registers it with DSlot: an alpm hook
 `nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`,
 `nibcase-stella`, `nibcase-prosystem`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-gearcoleco`, `nibcase-freeintv`, `nibcase-vecx`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -53,6 +57,9 @@ are non-commercial**: none may be part of any commercial distribution, and Final
 licence also forbids asking for donations for a project that uses its source. Every other core
 listed is free (GPL-2.0, GPL-3.0 or Zlib; Potator is in the public domain, by the Unlicense)
 and may be distributed with the usual obligations (the core's source for the GPL ones).
+**vecx is non-commercial too, as built**: its code is GPL-3.0, but the Vectrex's system ROM
+(with Mine Storm) is compiled into it, and that ROM's rights holder, Smith Engineering, allowed
+only not-for-profit copies (`packaging/cores/vecx/README.md` has the source of that).
 
 **`.chd` and `.cue`** belong to PC Engine CD, Mega-CD and PlayStation, and `.chd` and `.pbp` to
 the PSP too: the folder decides which. A Pico cart is a Mega Drive dump, known by its folder too,
@@ -60,6 +67,7 @@ and a Supervision cart named `.bin` is the Supervision's only in `SUPERVISION` (
 anywhere else is a Mega Drive cart).
 So is an Atari 2600 or 7800 cart named `.bin`: in `Roms/A2600` or `Roms/A7800` it is theirs,
 anywhere else the Mega Drive's; `.a26` and `.a78` are theirs wherever they are.
+`.bin` and `.rom` are ColecoVision's, Intellivision's and Vectrex's as well, by the folder.
 
 **PicoDrive** is the Mega Drive's default (its description's priority 90, BlastEm's 80): on the
 RG DS+ it takes about half BlastEm's time a frame (Sonic 5.5 ms against 9.7, BlastEm now and then
@@ -86,6 +94,9 @@ card (`/mnt/roms/BIOS` or the second card's); nibcase uses the card that has the
 | `lynxboot.img` | Atari Lynx | Yes | `fcd403db69f54290b51035d82f835e7b` | Exactly 512 bytes. |
 | `syscard3.pce` | PC Engine CD | Yes | `38179df8f4ac870017db21ebcbf53114` (262,144 bytes) | A copy with a 512-byte copier header (262,656 bytes, md5 `ff1a674273fe3540ccef576376407d1d`) works as it is: the core skips the header. Never strip the player's file. |
 | `disksys.rom` | Famicom Disk System | Yes | `ca30b50f880eb660a320674ed365ef7a` | 8,192 bytes. |
+| `colecovision.rom` | ColecoVision | Yes | `2c66f5911e5b42b8ebe113403548eee7` | 8,192 bytes. |
+| `exec.bin` | Intellivision | Yes, with `grom.bin` | `62e761035cb657903761800f4437b8af` | The Executive ROM. |
+| `grom.bin` | Intellivision | Yes, with `exec.bin` | `0cd5946c6473e42e8e4c2137785e427f` | The Graphics ROM. Both on the same card; named in capitals (`EXEC.BIN`, `GROM.BIN`) they are found too. |
 | `scph5501.bin` | PlayStation | No (recommended) | `490f666e1afb15b7362b406ed1cea246` | Without any PlayStation BIOS the core's own (HLE) plays most games, and the menu says which file to add. |
 | `scph1001.bin` | PlayStation | No | `924e392ed05558ffdb115408c263dccf` | |
 | `scph7001.bin` | PlayStation | No | `1e68c231d0896b7eadcad1d7d8e76129` | |
@@ -95,8 +106,8 @@ card (`/mnt/roms/BIOS` or the second card's); nibcase uses the card that has the
 | `7800 BIOS (U).rom` | Atari 7800 | No | `0763f1ffb006ddbe32e52d497ee848ae` | Not needed and not looked for by nibcase: the core loads it when it is in the first card's `BIOS/` (`7800 BIOS (E).rom` for a PAL cart) and starts the cart directly when it isn't. Not tried here. |
 
 A system whose BIOS is required doesn't start without it, and says which file is missing and
-where it looked. Checksums are libretro's documentation's (the Handy, Beetle PCE Fast and PCSX
-ReARMed and PokeMini and ProSystem pages) and, for `disksys.rom`, the player's checked file.
+where it looked ; the Intellivision, which needs two, names each one missing. looked. Checksums are libretro's documentation's (the Handy, Beetle PCE Fast and PCSX
+ReARMed and PokeMini and ProSystem ; Gearcoleco's and FreeIntv's three above pages) and, for `disksys.rom`, the player's checked file.
 
 ## Notes by system
 
@@ -310,6 +321,62 @@ different conversion of a unit is drawn whole, never cut wrongly.
 The 160 x 160 LCD four times its size by whole steps (640 x 640), square pixels. The palette
 (Greyscale by default; Potator's and others') and LCD Ghosting (off by default) stay core
 options. A, B, Select and Start are the console's.
+
+### ColecoVision
+
+- **Core:** Gearcoleco (GPL-3.0), 256 x 192 shown at four times its size, the panel exactly.
+  The player's `colecovision.rom` is required.
+- **The controller** has a joystick, two fire buttons and a 12-key keypad, on which games are
+  started and their levels chosen. The D-pad and the stick are the joystick; B and A the left
+  and right fire buttons. The core puts keys 1 to 8 on Y, X, L, R, L2, R2, L3 and R3, `*` on
+  Start, `#` on Select, and 9 and 0 on the left stick's Y and X axes. The DS+ has no L3 or R3
+  and its stick is the joystick, so 1 to 6, `*` and `#` are on buttons, and **all twelve keys
+  are touch keys on the bottom panel** (`crates/nibcase/src/keypad.rs`): Bottom screen in play
+  is on by default for this system, a tap holds its key for 8 frames, and a tap beside the keys
+  opens the menu as before. With the bottom panel off there are the buttons only. The stick is
+  never passed to this core as an analog stick, or every push of it would be a 9 or a 0: it
+  is the joystick through Stick as D-pad, and with that setting off it does nothing here. The menu's Play page lists the controls.
+- **Hidden options** (`HIDDEN_OPTIONS`): the ADAM computer's (no ADAM tape or disk is
+  registered, and there is no keyboard) and the spinners' (read from a mouse). The Super Action
+  controller's purple and blue buttons are on a right stick, which nibcase doesn't have.
+
+### Intellivision
+
+- **Core:** FreeIntv (GPL-2.0-or-later), 352 x 224 shown at twice its size by whole steps (Fit
+  fills the panel's height). The player's `exec.bin` and `grom.bin` are both required; the
+  core would start without them and halt, so nibcase names the missing ones instead.
+- **The disc** has 16 directions: the stick gives all of them (Stick as D-pad is off by default
+  for this system), the D-pad eight.
+- **The keypad** is the core's own: hold L or R and a small keypad is drawn over the game; the
+  D-pad moves along it and A presses the key. X presses the last key again, L2 is Clear, R2 is
+  Enter. A, B and Y are the left, right and top action buttons; Start pauses; Select swaps
+  the left and right controllers (some games are played on the left one). The Play page lists
+  them.
+- **Touch keys aren't built.** The core reads Clear and Enter from L2 and R2, 0 and 5 from L3
+  and R3, and 1 to 9 from the right stick's direction; `Core::run` passes one stick, the left.
+  A touch keypad like the ColecoVision's needs a second pair of axes through `Core::run` and
+  `input_state` (index 1), and a `keypad::Send` for a direction: about 40 lines and a test. The
+  core's own second way, a keypad drawn beside the game and pressed with a pointer, is hidden
+  (`freeintv_multiscreen_overlay`): it is on the top panel, which isn't the touch one.
+- The Intellivoice is emulated by the core; the ECS isn't. The printed overlays that named
+  each game's keys aren't drawn.
+
+### Vectrex
+
+- **Core:** vecx (GPL-3.0; **non-commercial as built**, the system ROM with Mine Storm being
+  compiled in, see Licences above). No BIOS file is needed. A cart the system ROM doesn't
+  accept starts Mine Storm.
+- **The picture** is lines on an upright tube, 33:41. The core draws them with the GPU, through
+  the OpenGL ES 3 context nibcase gives PPSSPP too, at 618 x 768 (`HANDHELD_DEFAULTS`:
+  `vecx_res_hw`; the core's default is 824 x 1024), so it is drawn at the panel's 768 rows and
+  shown as drawn: Scale is Fit by default for this system, in the picture's own shape, with
+  smooth scaling should the size be changed. Hardware Rendering: Software draws thin lines
+  without glow on the CPU at 660 x 820 (`vecx_res_multi` 2), scaled down to fit.
+- **Controls:** the stick is the Vectrex's analog stick (Stick as D-pad is off by default for
+  this system); the D-pad is the stick at full tilt. A, B, X and Y are buttons 1 to 4.
+- **Overlays**, the coloured sheets over the tube that came with each game, aren't drawn.
+  They would be pictures the player supplies (none is free to distribute), blended over the
+  top panel after the game's frame.
 
 ## What every system shares
 

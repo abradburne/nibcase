@@ -31,6 +31,9 @@ licences.
 | Watara Supervision | `Roms/SUPERVISION` | `.sv` `.bin` | Potator | |
 | Atari 2600 | `Roms/A2600` | `.a26` `.bin` | Stella | |
 | Atari 7800 | `Roms/A7800` | `.a78` `.bin` | ProSystem | `7800 BIOS (U).rom`, optional |
+| ColecoVision | `Roms/COLECO` | `.col` `.rom` `.bin` | Gearcoleco | `colecovision.rom`, required |
+| Intellivision | `Roms/INTV` | `.int` `.bin` `.rom` | FreeIntv | `exec.bin` and `grom.bin`, both required |
+| Vectrex | `Roms/VECTREX` | `.vec` `.gam` `.bin` | vecx (**non-commercial**: the Vectrex's system ROM is built in) | |
 
 Cartridges may also be a `.zip` holding one game; discs never are.
 [RetroAchievements](docs/retroachievements.md) (Casual) work for SNES, NES, Mega Drive, Game Gear,

@@ -23,6 +23,9 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | Virtual Boy, Pokémon Mini, Watara Supervision | free homebrew and test programs, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panels, the stick as the right D-pad, a real game, a placard (needs nibkit) |
 | Atari 2600 | 2048 (free homebrew, MIT) and an original test program, in the build machine | not run on the DS+ yet | everything on the device: the core's cost, the panels, the buttons and switches; a paddle game; real games; RetroAchievements (waits for nibkit) |
 | Atari 7800 | an original test program, in the build machine | not run on the DS+ yet | everything on the device; any real game; the BIOS; RetroAchievements (waits for nibkit) |
+| ColecoVision (Gearcoleco) | no game: a placeholder cart and BIOS (zeros) | not yet: nothing installed there | any game (needs `colecovision.rom`), the touch keypad in hand, the core's time |
+| Intellivision (FreeIntv) | no game run: 4-Tris (GPL, in the core's source) loads, but the machine halts on a placeholder BIOS | not yet | any game (needs `exec.bin`, `grom.bin`), the disc on the stick, the core's keypad |
+| Vectrex (vecx) | Mine Storm (in the core) and an original test cart, in the build machine | not yet | the GPU renderer on the DS+'s Mali and its time, a game cart, the stick in hand |
 
 ## The first SNES release, 2026-10-20
 
@@ -672,3 +675,60 @@ costs on the DS+'s Cortex-A55.
   its BIOS; DSlot starting a game of either; RetroAchievements
   ([RetroAchievements](retroachievements.md): nibkit has to name the consoles first).
 
+
+## ColecoVision, Intellivision and Vectrex (2026-12-11)
+
+Build machine only (aarch64 Arch Linux VM, Mesa's llvmpipe for OpenGL ES): nothing was
+installed or run on the DS+. Only the Vectrex can play anything there: the other two need the
+player's BIOS, and none was downloaded.
+
+- **Cores**, built pinned with `-mcpu=cortex-a55` from `packaging/cores/`: Gearcoleco c6412a6
+  (1.8.2 and 11 commits, GPL-3.0), FreeIntv 23fdc03 (GPL-2.0-or-later), vecx dccff54 (GPL-3.0,
+  `HAS_GPU=1 HAS_GLES=1 GLES3=1`). `nibcase-test --describe` writes each one's description:
+  `COLECO` with 8 of Gearcoleco's options (the ADAM's and spinners' hidden), `INTV` with 1,
+  `VECTREX` with 12 (`vecx_res_hw` default 618x768, `vecx_res_multi` 2).
+- **BIOS required.** With an empty folder: `nibcase: ColecoVision needs colecovision.rom in
+  bios-empty (or use --bios DIR)`; `nibcase: Intellivision needs exec.bin and grom.bin in
+  bios-empty (or use --bios DIR)`; with a placeholder `exec.bin` only, `Intellivision needs
+  grom.bin in ...`. Without nibcase's check Gearcoleco refuses the game ("OS-7 BIOS missing")
+  and FreeIntv starts and halts.
+- **ColecoVision** with placeholders (8,192 zero bytes as `colecovision.rom`; a cart of zeros
+  after the `AA 55` header): the core starts, 256 x 192 at 59.92 Hz, a run p50 0.19 ms, p99
+  0.24; `--state-check`: video and audio continuation match. It asks for the pad's buttons
+  (bitmask) and both sticks of ports 0 and 1; its descriptors are the layout `keypad.rs` sends
+  ("Keypad 1" on Y ... "Keypad 8" on R3, `*` Start, `#` Select). In the player (dummy video
+  driver, `--screenshot`), the bottom panel shows the game's name and the twelve keys. Resume
+  point written at the end of a run and on SIGTERM, and loaded by the next start ("Loading
+  state"). **No game was played, and no key press was seen to reach a game.**
+- **Intellivision** with placeholders (zeros as `exec.bin` and `grom.bin`) and 4-Tris: the cart
+  loads ("Cartridge database match: memory map 0"), 352 x 224 at 60 Hz, and the CPU halts at
+  once, as it must on an empty Executive ROM. `--state-check` matches (of a halted machine);
+  the resume point is written at the end of a run and on SIGTERM. **Nothing was played.**
+- **Vectrex**, the core's built-in Mine Storm (a cart of zeros, which the system ROM turns down)
+  and an original test cart (its header, then a loop that prints STICK, or FIRE while a button
+  is held, at the stick's position), 1,800 frames each:
+
+  | Run | Renderer | Size | p50 | p99 |
+  |---|---|---|---|---|
+  | Mine Storm | GPU (llvmpipe) | 618 x 768 | 2.99 ms | 13.9 ms |
+  | Mine Storm | Software | 660 x 820 | 0.75 ms | 3.38 ms |
+  | Test cart | GPU (llvmpipe) | 618 x 768 | 1.21 ms | 7.38 ms |
+
+  llvmpipe draws on the CPU, so the GPU rows say nothing about the DS+'s Mali. The frames are
+  upright, 618 x 768, lines with their glow, and the player shows them at that size in the
+  middle of the top panel (Scale Fit), the bottom panel dark. On the test cart, 900 frames
+  with `--press A@895` end on the word FIRE, and with `--press Right@895` or `Up@895` on the
+  word moved (the D-pad as the stick at full tilt); the stick itself wasn't scripted. A resume point written after 1,500 frames of Mine Storm's
+  demonstration starts the next run in the minefield, not at the title; SIGTERM writes one.
+- **vecx's save states aren't sample-exact.** `--state-check` fails in both renderers:
+  `save-state continuation differs: video_match=true, audio_match=false,
+  audio_samples=75004/75002` (75004/75006 on the test cart). The picture continues the same;
+  the sound after a load is two samples out over 20 frames. Resuming works; it is not the
+  bit-for-bit continuation the other cores give.
+- **Automated:** `systems.rs` (the three systems, their files, BIOS and defaults), `main.rs`
+  (a system needing two BIOS files names the missing ones), `keypad.rs` (each key sent as
+  Gearcoleco reads it, a tap held and let go, the stick kept from the core, keys found by
+  touch), `settings.rs` (the defaults), `registration.rs` (the three descriptions).
+- **Not checked:** everything on the DS+ (see the table above); any ColecoVision or
+  Intellivision game; Gearcoleco's reading of 9 and 0 from the axes with a real game;
+  RetroAchievements (see [RetroAchievements](retroachievements.md)).

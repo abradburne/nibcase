@@ -3,6 +3,7 @@ mod achievements;
 mod audio;
 mod connections;
 mod input;
+mod keypad;
 mod layout;
 mod menu;
 mod saves;
@@ -516,7 +517,8 @@ impl CoreFiles {
 }
 /// BIOS files may live on either card. An explicit directory always wins. A system that needs
 /// one (`System::bios`: Lynx, PC Engine CD, Disk System) uses the card that has it, and doesn't
-/// start without it.
+/// start without it. One that needs several (`System::bios_with`: the Intellivision's two) uses
+/// the card that has them all, and names the ones missing.
 /// A BIOS in `dir` named another way than the core looks for it: case, `-`, `_` and spaces
 /// aside (`SCPH-5501.BIN` for `scph5501.bin`). macOS's `._` files beside it are not BIOSes.
 fn renamed_bios<'a>(dir: &Path, wanted: &[&'a str]) -> Option<(&'a str, PathBuf)> {
@@ -535,9 +537,9 @@ fn renamed_bios<'a>(dir: &Path, wanted: &[&'a str]) -> Option<(&'a str, PathBuf)
     })
 }
 
-/// A BIOS folder of nibcase's for a renamed BIOS: links to everything in the card's `from`,
-/// and `want` linked to `found`. The player's files are never renamed.
-fn link_bios(from: &Path, dir: &Path, want: &str, found: &Path) -> Result<PathBuf, String> {
+/// A BIOS folder of nibcase's for renamed BIOS files: links to everything in the card's
+/// `from`, and each `want` linked to its `found`. The player's files are never renamed.
+fn link_bios(from: &Path, dir: &Path, renamed: &[(&str, PathBuf)]) -> Result<PathBuf, String> {
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let link = |target: &Path, name: &std::ffi::OsStr| {
@@ -548,11 +550,16 @@ fn link_bios(from: &Path, dir: &Path, want: &str, found: &Path) -> Result<PathBu
         .map_err(|e| e.to_string())?
         .flatten()
     {
-        if entry.file_name() != std::ffi::OsStr::new(want) {
+        if !renamed
+            .iter()
+            .any(|(want, _)| entry.file_name() == std::ffi::OsStr::new(want))
+        {
             link(&entry.path(), &entry.file_name())?;
         }
     }
-    link(found, std::ffi::OsStr::new(want))?;
+    for (want, found) in renamed {
+        link(found, std::ffi::OsStr::new(want))?;
+    }
     Ok(dir.to_owned())
 }
 
@@ -573,12 +580,40 @@ fn bios_dir(
         std::fs::metadata(dir.join(file))
             .is_ok_and(|m| m.is_file() && m.len() > 0 && (file != "lynxboot.img" || m.len() == 512))
     };
+    let with = System::from_id(system).map_or(&[][..], System::bios_with);
     let optional = System::from_id(system).map_or(&[][..], System::optional_bios);
     let wanted: Vec<&str> = needed.into_iter().chain(optional.iter().copied()).collect();
     let bios = explicit
         .map(Path::to_owned)
+        // Several needed, some named another way (`EXEC.BIN`, `GROM.BIN`): the card that has
+        // them all, each offered under the name the core looks for.
+        .or_else(|| {
+            let all: Vec<&str> = needed.into_iter().chain(with.iter().copied()).collect();
+            candidates
+                .iter()
+                .filter(|_| !with.is_empty())
+                .find_map(|dir| {
+                    let mut renamed = Vec::new();
+                    for file in all.iter().filter(|f| !usable(dir, f)) {
+                        let (want, found) = renamed_bios(dir, &[file])?;
+                        usable(dir, &found.file_name()?.to_string_lossy()).then_some(())?;
+                        renamed.push((want, found));
+                    }
+                    (!renamed.is_empty())
+                        .then(|| link_bios(dir, &links.join(system), &renamed).ok())
+                        .flatten()
+                })
+        })
         .or_else(|| {
             let file = needed?;
+            candidates
+                .iter()
+                .find(|p| usable(p, file) && with.iter().all(|f| usable(p, f)))
+                .cloned()
+        })
+        // Not all of them on one card: the card that has the first, to name the rest there.
+        .or_else(|| {
+            let file = needed.filter(|_| !with.is_empty())?;
             candidates.iter().find(|p| usable(p, file)).cloned()
         })
         // A BIOS the system plays better with: the card that has one.
@@ -594,17 +629,22 @@ fn bios_dir(
                 let (want, found) = renamed_bios(dir, &wanted)?;
                 let path = found.clone();
                 usable(dir, &found.file_name()?.to_string_lossy())
-                    .then(|| link_bios(dir, &links.join(system), want, &path).ok())
+                    .then(|| link_bios(dir, &links.join(system), &[(want, path)]).ok())
                     .flatten()
             })
         })
         .or_else(|| candidates.first().cloned())
         .unwrap_or_else(|| nibkit::paths::AppDirs::new("nibcase").data.join("bios"));
     if let Some(file) = needed {
-        if !usable(&bios, file) {
+        let missing: Vec<&str> = std::iter::once(file)
+            .chain(with.iter().copied())
+            .filter(|f| !usable(&bios, f))
+            .collect();
+        if !missing.is_empty() {
             let label = System::from_id(system).map_or(system.to_owned(), |s| s.label().into());
             return Err(format!(
-                "{label} needs {file} in {} (or use --bios DIR)",
+                "{label} needs {} in {} (or use --bios DIR)",
+                missing.join(" and "),
                 bios.display()
             ));
         }
@@ -881,10 +921,16 @@ fn player(
     // Game & Watch: the unit's photograph scaled smoothly, cut at its hinge or with touch buttons
     // under it (unit.rs); the core's Select / Start hand followed through every press.
     let watch = prefs.system == "GW";
-    // Photographs (Game & Watch) and PlayStation's changing resolutions are scaled smoothly.
-    s.smooth = watch || prefs.system == "PS";
+    // Photographs (Game & Watch), PlayStation's changing resolutions and the Vectrex's lines
+    // are scaled smoothly.
+    s.smooth = watch || matches!(prefs.system.as_str(), "PS" | "VECTREX");
     let mut keys = unit::Keys::new(&prefs.name);
     let mut card: Option<Vec<bool>> = None;
+    // A controller with a keypad (the ColecoVision's): touch keys on the bottom panel while it
+    // is on in play (keypad.rs), each tap held for a few frames. What is drawn there now.
+    let keypad = keypad::pad(&prefs.system);
+    let mut taps = keypad::Taps::default();
+    let mut keypad_shown: Option<Option<usize>> = None;
     // Screen only: the Selects to the core's Zoom when it is zoomed (pressed again to unzoom).
     let mut zoomed: Option<u32> = None;
     // Screen only, brighter: the frame's copy with its LCDs brightened, and each LCD's gain,
@@ -1013,6 +1059,9 @@ fn player(
                         let key = (watch && !paused && fold(core.frame()).is_none())
                             .then(|| unit::hit(keys.ordered(), x, y))
                             .flatten();
+                        let digit = (keypad.is_some() && !paused && prefs.text("bottom") == "on")
+                            .then(|| keypad::hit(x, y))
+                            .flatten();
                         if paused {
                             match model.touch(x, y, prefs, core) {
                                 Ok(c) => cmd = c,
@@ -1020,6 +1069,8 @@ fn player(
                             }
                         } else if let Some(key) = key {
                             keys.tap(key);
+                        } else if let Some(digit) = digit {
+                            taps.tap(digit);
                         } else {
                             paused = true;
                             input.clear();
@@ -1030,8 +1081,12 @@ fn player(
             }
             match cmd {
                 // Where the hand was in the state isn't known; a restarted unit has it away.
-                Command::Load(_) => keys.forget(),
+                Command::Load(_) => {
+                    keys.forget();
+                    taps.clear();
+                }
                 Command::Reset => {
+                    taps.clear();
                     keys = unit::Keys::new(&prefs.name);
                     zoomed = None;
                 }
@@ -1180,9 +1235,15 @@ fn player(
                 // The stick as the console's second D-pad, where it has one (a Virtual Boy's).
                 buttons.apply(pad) | buttons.stick(input.analog)
             };
+            // A keypad's held key on top, and the stick kept from a core that reads keys
+            // from it.
+            let (pad, stick) = match keypad {
+                Some(k) => taps.frame(k, pad, input.analog),
+                None => (pad, input.analog),
+            };
             samples.extend(core.run(
                 if watch { keys.frame(pad) } else { pad },
-                input.analog,
+                stick,
                 factor > 1,
                 occupancy,
             )?);
@@ -1358,6 +1419,15 @@ fn player(
                         card = Some(ready);
                     }
                 }
+                // The keypad, redrawn when the key held changes; gone with the bottom panel.
+                match keypad.filter(|_| prefs.text("bottom") == "on") {
+                    Some(k) if keypad_shown != Some(taps.held()) => {
+                        s.set_card(Some(&keypad::card(k, &prefs.name, taps.held())))?;
+                        keypad_shown = Some(taps.held());
+                    }
+                    None if keypad_shown.take().is_some() => s.set_card(None)?,
+                    _ => {}
+                }
                 s.play(
                     frame,
                     av.geometry.aspect_ratio,
@@ -1448,6 +1518,67 @@ mod tests {
         assert_eq!(std::fs::read(dir.join("scph5501.bin")).unwrap(), [2; 16]);
         assert_eq!(std::fs::read(dir.join("disksys.rom")).unwrap(), [1; 8192]);
         assert!(first.join("SCPH-5501.BIN").is_file() && !first.join("scph5501.bin").exists());
+        std::fs::remove_dir_all(temp).unwrap();
+    }
+
+    /// The Intellivision needs both its ROMs, on one card: the missing ones are named, and the
+    /// card that has both is the one used. The ColecoVision needs its one.
+    #[test]
+    fn a_system_that_needs_two_bios_files_names_the_missing_ones() {
+        let temp = std::env::temp_dir().join(format!("nibcase-bios2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        let roots = [temp.join("one/Roms"), temp.join("two/Roms")];
+        let links = temp.join("links");
+        let (first, second) = (temp.join("one/BIOS"), temp.join("two/BIOS"));
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        let error = bios_dir(None, &roots, "INTV", &links).unwrap_err();
+        assert!(
+            error.starts_with("Intellivision needs exec.bin and grom.bin in "),
+            "{error}"
+        );
+        // Placeholders, as the other BIOS tests use: only that each is there is checked.
+        std::fs::write(first.join("exec.bin"), [1; 8192]).unwrap();
+        let error = bios_dir(None, &roots, "INTV", &links).unwrap_err();
+        assert!(
+            error.starts_with("Intellivision needs grom.bin in ")
+                && error.contains(first.to_str().unwrap()),
+            "{error}"
+        );
+        std::fs::write(second.join("grom.bin"), [1; 2048]).unwrap();
+        assert!(bios_dir(None, &roots, "INTV", &links).is_err());
+        std::fs::write(second.join("exec.bin"), [1; 8192]).unwrap();
+        assert_eq!(bios_dir(None, &roots, "INTV", &links).unwrap(), second);
+        assert!(bios_dir(Some(&first), &roots, "INTV", &links)
+            .unwrap_err()
+            .contains("needs grom.bin in"));
+        let error = bios_dir(None, &roots, "COLECO", &links).unwrap_err();
+        assert!(
+            error.starts_with("ColecoVision needs colecovision.rom in "),
+            "{error}"
+        );
+        std::fs::write(second.join("colecovision.rom"), [1; 8192]).unwrap();
+        assert_eq!(bios_dir(None, &roots, "COLECO", &links).unwrap(), second);
+        // Both named another way, or one of them: offered under the core's names through
+        // nibcase's links, the player's files left as they are.
+        for (exec, grom) in [("EXEC.BIN", "GROM.BIN"), ("exec.bin", "Grom.bin")] {
+            let third = temp.join("three/BIOS");
+            let _ = std::fs::remove_dir_all(&third);
+            std::fs::create_dir_all(&third).unwrap();
+            std::fs::write(third.join(exec), [1; 8192]).unwrap();
+            std::fs::write(third.join(grom), [1; 2048]).unwrap();
+            // A file system that ignores case finds them as they are.
+            if third.join("grom.bin").exists() {
+                continue;
+            }
+            let found = bios_dir(None, &[temp.join("three/Roms")], "INTV", &links).unwrap();
+            assert_eq!(found, links.join("INTV"));
+            assert_eq!(std::fs::read(found.join("exec.bin")).unwrap().len(), 8192);
+            assert_eq!(std::fs::read(found.join("grom.bin")).unwrap().len(), 2048);
+            assert!(third.join(exec).is_file() && third.join(grom).is_file());
+        }
+        // The Vectrex needs none.
+        assert_eq!(bios_dir(None, &roots, "VECTREX", &links).unwrap(), first);
         std::fs::remove_dir_all(temp).unwrap();
     }
 
