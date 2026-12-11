@@ -1137,15 +1137,14 @@ fn player(
     // Game & Watch: the unit's photograph scaled smoothly, cut at its hinge or with touch buttons
     // under it (unit.rs); the core's Select / Start hand followed through every press.
     let watch = prefs.system == "GW";
-    // Photographs (Game & Watch), PlayStation's changing resolutions and the Vectrex's lines
-    // are scaled smoothly.
-    s.smooth = watch || matches!(prefs.system.as_str(), "PS" | "VECTREX");
-    // Photographs (Game & Watch) and PlayStation's changing resolutions are scaled smoothly;
-    // the PC-FX's change too.
-    s.smooth = watch || matches!(prefs.system.as_str(), "PS" | "PCFX");
-    // Photographs (Game & Watch) and PlayStation's changing resolutions are scaled smoothly;
-    // the Saturn's too.
-    s.smooth = watch || prefs.system == "PS" || prefs.system == "SATURN";
+    // Scaled smoothly: photographs (Game & Watch), PlayStation's, the PC-FX's and the Saturn's
+    // changing resolutions, the Vectrex's lines, and a Nintendo 64's picture, fitted to the
+    // panel from whatever size the GPU drew it.
+    s.smooth = watch
+        || matches!(
+            prefs.system.as_str(),
+            "PS" | "VECTREX" | "PCFX" | "SATURN" | "N64"
+        );
     let mut keys = unit::Keys::new(&prefs.name);
     let mut card: Option<Vec<bool>> = None;
     // A controller with a keypad (the ColecoVision's): touch keys on the bottom panel while it

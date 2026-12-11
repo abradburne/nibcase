@@ -87,6 +87,10 @@ pub enum System {
     /// Its folder is `SATURN`. The BIOS is the player's own: optional for Yabause, which has an
     /// emulated one, and needed by YabaSanshiro ([`System::optional_bios`], [`core_needs_bios`]).
     Saturn,
+    /// Nintendo 64: carts as `.z64` (the console's byte order), `.n64` or `.v64` (two copiers'
+    /// orders; the core tells them apart by the first four bytes). No BIOS. The core draws with
+    /// the GPU (OpenGL ES 3).
+    N64,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -220,6 +224,10 @@ pub const CORES: &[CoreSpec] = &[
         name: "yabasanshiro",
         systems: &[System::Saturn],
     },
+    CoreSpec {
+        name: "mupen64plus_next",
+        systems: &[System::N64],
+    },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
 /// and so does the player without `--core` ([`System::default_core`]). 100; PicoDrive 90, below
@@ -282,6 +290,15 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
         // its system folder.
         &[("reicast_per_content_vmus", "VMU A1")],
     ),
+    (
+        "mupen64plus_next",
+        // Each of the N64 pad's buttons on a RetroPad button of its own, named (C-Up, C-Down,
+        // C-Left, C-Right), which the N64 table in the player's layout.rs then places. The
+        // core's own choice puts the C buttons on the right stick, which the DS+ doesn't have
+        // (or on the face buttons while R2 is held). Not a speed setting: nothing here was
+        // measured on the device.
+        &[("mupen64plus-alt-map", "True")],
+    ),
 ];
 
 /// Core options never shown, in the player's menu or DSlot's, by core: keys, or the start of
@@ -340,6 +357,19 @@ pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
             "reicast_vmu2*",
             "reicast_vmu3*",
             "reicast_vmu4*",
+        ],
+    ),
+    (
+        // Mupen64Plus-Next: the paks of pads two to four, which nibcase doesn't have (one
+        // player), and its Threaded Renderer, which draws from a thread of the core's own:
+        // nibcase's context is current on the thread that calls the core only, and the core
+        // crashed with it on (docs/validation.md).
+        "mupen64plus_next",
+        &[
+            "mupen64plus-pak2",
+            "mupen64plus-pak3",
+            "mupen64plus-pak4",
+            "mupen64plus-ThreadedRenderer",
         ],
     ),
 ];
@@ -407,7 +437,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 33] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -440,6 +470,7 @@ impl System {
         Self::NeoGeoCd,
         Self::Dreamcast,
         Self::Saturn,
+        Self::N64,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -479,6 +510,7 @@ impl System {
             Self::NeoGeoCd => "NEOCD",
             Self::Dreamcast => "DREAMCAST",
             Self::Saturn => "SATURN",
+            Self::N64 => "N64",
         }
     }
     pub fn label(self) -> &'static str {
@@ -515,6 +547,7 @@ impl System {
             Self::NeoGeoCd => "Neo Geo CD",
             Self::Dreamcast => "Dreamcast",
             Self::Saturn => "Saturn",
+            Self::N64 => "Nintendo 64",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -564,6 +597,7 @@ impl System {
             Self::Dreamcast => &["m3u", "chd", "gdi", "cue", "cdi"],
             // .chd and .cue are the other disc systems' too: the folder decides.
             Self::Saturn => &["m3u", "chd", "cue"],
+            Self::N64 => &["z64", "n64", "v64"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -1047,6 +1081,42 @@ mod tests {
         assert!(!hidden_option("flycast", "reicast_vmu1_screen_display"));
         assert!(!hidden_option("flycast", "reicast_vmu_sound"));
         assert!(!hidden_option("flycast", "reicast_alpha_sorting"));
+        assert_eq!(
+            handheld_default("mupen64plus_next", "mupen64plus-alt-map"),
+            Some("True")
+        );
+        assert!(hidden_option("mupen64plus_next", "mupen64plus-pak3"));
+        assert!(hidden_option(
+            "mupen64plus_next",
+            "mupen64plus-ThreadedRenderer"
+        ));
+        assert!(!hidden_option("mupen64plus_next", "mupen64plus-pak1"));
+    }
+    #[test]
+    fn nintendo_64_carts_in_three_byte_orders() {
+        for name in [
+            "Coast.z64",
+            "Coast.N64",
+            "Coast.v64",
+            "Coast.z64.zip",
+            "/Roms/N64/Coast.zip",
+        ] {
+            assert_eq!(
+                System::from_rom(Path::new(name)),
+                Some(System::N64),
+                "{name}"
+            );
+        }
+        assert_eq!(System::from_id("N64"), Some(System::N64));
+        assert_eq!(System::N64.default_core(), "mupen64plus_next");
+        assert_eq!(
+            System::from_core(Path::new("/usr/lib/libretro/mupen64plus_next_libretro.so")),
+            Some(System::N64)
+        );
+        assert!(System::N64.takes(Path::new("Coast.zip")) && !System::N64.discs());
+        assert_eq!(System::N64.bios(), None);
+        // Not declared until a game is played to its set's placard on the device.
+        assert!(!System::N64.achievements());
     }
     #[test]
     fn inference_and_cartridge_scope() {

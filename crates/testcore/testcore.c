@@ -11,7 +11,7 @@ static retro_audio_sample_t sample;
 static retro_audio_sample_batch_t batch;
 static retro_input_poll_t poll;
 static retro_input_state_t input;
-static unsigned frame, format, mode;
+static unsigned frame, format, mode, ran;
 static unsigned char sram[16], rtc[8];
 /* The console's work RAM, for RetroAchievements: [0] the frame, [1] the A button. */
 static unsigned char wram[64];
@@ -87,7 +87,7 @@ static bool get_label(unsigned i, char *label, size_t len) {
 }
 bool retro_load_game(const struct retro_game_info *g) {
     if(!g || g->size<4 || !g->data) return false;
-    memcpy(content,g->data,4); mode=content[0]; frame=0; memset(sram,0,sizeof(sram));
+    memcpy(content,g->data,4); mode=content[0]; frame=0; ran=0; memset(sram,0,sizeof(sram));
     struct retro_input_descriptor inputs[] = {
         {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Move left"},
         {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "Jump"},
@@ -126,6 +126,7 @@ void retro_unload_game(void) {}
 void retro_reset(void) { frame=0; }
 static void *outside_sound(void *sound) { batch(sound,4); sample(400,-400); return 0; }
 void retro_run(void) {
+    ran=1;
     if(mode==5 && frame==1) {
         struct retro_core_options_v2 defs = {(void *)categories, (void *)options};
         env(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2, &defs);
@@ -183,7 +184,8 @@ void retro_run(void) {
 /* Mode 9 has no save states, as gw-libretro hasn't. */
 size_t retro_serialize_size(void) { return mode==9 ? 0 : 4; }
 bool retro_serialize(void *p,size_t n) { if(n!=4)return false; memcpy(p,&frame,4); return true; }
-bool retro_unserialize(const void *p,size_t n) { if(n!=4)return false; memcpy(&frame,p,4); return true; }
+/* Mode 12 refuses a state until a frame has run, without the quirk that says so, as some cores do. */
+bool retro_unserialize(const void *p,size_t n) { if(n!=4||(mode==12&&!ran))return false; memcpy(&frame,p,4); return true; }
 /* Mode 6 shows no battery RAM until a frame has run, as some cores do. */
 static int hidden(void) { return mode==6 && frame==0; }
 void *retro_get_memory_data(unsigned id) { return hidden()?0:id==RETRO_MEMORY_SAVE_RAM?sram:id==RETRO_MEMORY_RTC?rtc:id==RETRO_MEMORY_SYSTEM_RAM?wram:0; }

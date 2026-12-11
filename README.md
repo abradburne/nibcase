@@ -28,6 +28,7 @@ licences.
 | Game & Watch | `Roms/GW` | `.mgw` | gw-libretro | |
 | PlayStation | `Roms/PS` | `.chd` `.cue` `.pbp` `.m3u` | PCSX ReARMed | `scph5501.bin` etc., optional |
 | PSP | `Roms/PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP (OpenGL ES) | |
+| Nintendo 64 | `Roms/N64` | `.z64` `.n64` `.v64` | Mupen64Plus-Next (OpenGL ES) | |
 | Arcade | `Roms/ARCADE` | a set: `.zip` `.7z` (`mslug.zip`) | FinalBurn Neo (**non-commercial licence**) | a board's BIOS set (`neogeo.zip`), where its games need one |
 | Virtual Boy | `Roms/VB` | `.vb` `.vboy` | Beetle VB | |
 | Pokémon Mini | `Roms/POKE` | `.min` | PokeMini | `bios.min`, optional |
@@ -53,7 +54,7 @@ cards, controller and BIOS.
 Install `nibcase` and the integration for each core you want, `nibcase-<core>`
 (`nibcase-snes9x`, `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`, `nibcase-gw`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-beetle-vb`, `nibcase-pokemini`, `nibcase-potator` `nibcase-fbneo`, `nibcase-stella`, `nibcase-prosystem` `nibcase-fbneo`, `nibcase-flycast`), which pulls in the core's own package. Installing, upgrading or removing
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-beetle-vb`, `nibcase-pokemini`, `nibcase-potator` `nibcase-fbneo`, `nibcase-stella`, `nibcase-prosystem` `nibcase-fbneo`, `nibcase-flycast` `nibcase-fbneo`, `nibcase-mupen64plus-next`), which pulls in the core's own package. Installing, upgrading or removing
 one runs a package hook that asks the core for its options and writes or removes its DSlot
 description; DSlot shows the system's page once it has games. Your own descriptions in DSlot's
 folders still win. No game, BIOS or core binary is part of nibcase.

@@ -117,6 +117,7 @@ fn generate_validate_update_and_remove_only_owned_descriptions() {
         ("flycast", "DREAMCAST"),
         ("yabause", "SATURN"),
         ("yabasanshiro", "SATURN"),
+        ("mupen64plus_next", "N64"),
     ] {
         let core_library = cores.join(format!("{name}_libretro.so"));
         std::fs::copy(&library, &core_library).unwrap();

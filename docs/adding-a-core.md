@@ -133,6 +133,13 @@ Each of these cost a bug on the device; each now has a test.
   acting on it: those Game & Watch conversions ignore taps.
 - **Some cores keep no states** (gw-libretro's serialize size is 0): check
   `Core::has_states()` before saving or resuming one, or quitting fails.
+- **Some cores refuse a state before their first frame** and don't set the quirk that says so
+  (Mupen64Plus-Next starts its machine in the first `retro_run`): `Core::unserialize` runs one
+  frame and tries again (testcore's mode 12).
+- **A GPU core built for desktop OpenGL can't be used**: ask the core what context it wants
+  before anything else (a refused one is logged, `no Kind { .. } context for the core`). Arch Linux ARM's
+  Mupen64Plus-Next asks for an OpenGL 3.3 core profile; the same source built with
+  `FORCE_GLES3=1` asks for OpenGL ES 3.
 - **A core's own menus can be driven**: gw-libretro's Select / Start hand reaches a unit's keys
   and its Zoom; nibcase scripts them (`unit.rs`), with the places measured per unit.
 - **Some options are read only at load**: Beetle Cygne reads Display Rotation when the game
