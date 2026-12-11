@@ -20,22 +20,36 @@ pub struct Table {
 
 /// The systems laid out by name. Mega Drive: the six-button pad's A, B, C on the DS+'s left,
 /// bottom and right face buttons (the row a Mega Drive pad has under the thumb), X, Y, Z on X,
-/// L and R, Mode on Select.
-pub const TABLES: &[Table] = &[Table {
-    system: "MD",
-    label: "Mega Drive",
-    keys: &[
-        (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
-        (RETRO_DEVICE_ID_JOYPAD_B, "B"),
-        (RETRO_DEVICE_ID_JOYPAD_A, "C"),
-        (RETRO_DEVICE_ID_JOYPAD_X, "X"),
-        (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
-        (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
-        (RETRO_DEVICE_ID_JOYPAD_SELECT, "Mode"),
-        (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
-    ],
-    required: &["A", "B", "C"],
-}];
+/// L and R, Mode on Select. Atari 2600: the console's TV type switch, which Stella puts on L3
+/// and R3, buttons the DS+ doesn't have, on X (Color) and Y (Black/White); Y was the Booster
+/// Grip's second button, which gives way. Fire, Select, Reset and the difficulty switches (L and
+/// R their A, L2 and R2 their B) stay where the core has them.
+pub const TABLES: &[Table] = &[
+    Table {
+        system: "MD",
+        label: "Mega Drive",
+        keys: &[
+            (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
+            (RETRO_DEVICE_ID_JOYPAD_B, "B"),
+            (RETRO_DEVICE_ID_JOYPAD_A, "C"),
+            (RETRO_DEVICE_ID_JOYPAD_X, "X"),
+            (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
+            (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
+            (RETRO_DEVICE_ID_JOYPAD_SELECT, "Mode"),
+            (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
+        ],
+        required: &["A", "B", "C"],
+    },
+    Table {
+        system: "A2600",
+        label: "Atari 2600",
+        keys: &[
+            (RETRO_DEVICE_ID_JOYPAD_X, "Color"),
+            (RETRO_DEVICE_ID_JOYPAD_Y, "Black/White"),
+        ],
+        required: &["Fire", "Color", "Black/White"],
+    },
+];
 
 /// A RetroPad id's name on the DS+ (its printed button), for the log.
 fn ds_name(id: u32) -> &'static str {
@@ -209,6 +223,39 @@ mod tests {
         assert_eq!(press(&layout, &[Y, B]), 1 << Y | 1 << B);
         assert_eq!(press(&layout, &[X, L, R, SELECT]), 0);
         assert_eq!(press(&layout, &[START]), 1 << START);
+    }
+
+    /// Stella's names for an Atari 2600's buttons and switches: the TV type switch comes to X
+    /// and Y from L3 and R3; everything else stays where the core has it.
+    #[test]
+    fn an_atari_2600s_tv_type_switch_is_on_x_and_y() {
+        const L2: u32 = RETRO_DEVICE_ID_JOYPAD_L2;
+        const L3: u32 = RETRO_DEVICE_ID_JOYPAD_L3;
+        const R3: u32 = RETRO_DEVICE_ID_JOYPAD_R3;
+        let core = described(&[
+            (A, "Trigger"),
+            (B, "Fire"),
+            (Y, "Booster"),
+            (SELECT, "Select"),
+            (START, "Reset"),
+            (L, "Left Difficulty A"),
+            (R, "Right Difficulty A"),
+            (L2, "Left Difficulty B"),
+            (L3, "Color"),
+            (R3, "Black/White"),
+        ]);
+        let layout = Layout::new("A2600", &core);
+        assert_eq!(press(&layout, &[X]), 1 << L3, "X is Color");
+        assert_eq!(press(&layout, &[Y]), 1 << R3, "Y is Black/White");
+        assert_eq!(
+            press(&layout, &[B, A, SELECT, START, L, R, L2, UP]),
+            1 << B | 1 << A | 1 << SELECT | 1 << START | 1 << L | 1 << R | 1 << L2 | 1 << UP,
+            "the rest as the core has them"
+        );
+        assert_eq!(layout.said, "Atari 2600 pad: X=Color Y=Black/White");
+        // A core that doesn't name the switches plays as it lays itself out.
+        let other = Layout::new("A2600", &described(&[(B, "Fire")]));
+        assert_eq!(press(&other, &[X, Y]), 1 << X | 1 << Y);
     }
 
     /// A core that doesn't name A, B and C plays as it lays itself out; so does a system

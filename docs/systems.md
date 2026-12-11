@@ -31,11 +31,14 @@ game; disc systems never do.
 | PlayStation | `PS` | `.chd` `.cue` (+ tracks) `.pbp` `.m3u` | PCSX ReARMed | GPL-2.0 | `libretro-pcsx-rearmed-nibos`, pinned c881679 |
 | PSP | `PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP | GPL-2.0-or-later | `libretro-ppsspp-nibos`, release v1.20.4 |
 | Arcade | `ARCADE` | a set: `.zip` `.7z` | FinalBurn Neo | **Non-commercial** (FB Neo licence) | `libretro-fbneo`, pinned d15071a |
+| Atari 2600 | `A2600` | `.a26` `.bin` | Stella | GPL-2.0-or-later | `libretro-stella`, pinned c4016ea (Stella 7.0c) |
+| Atari 7800 | `A7800` | `.a78` `.bin` | ProSystem | GPL-2.0-or-later | `libretro-prosystem`, pinned 8a88014 |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`,
+`nibcase-stella`, `nibcase-prosystem`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -49,6 +52,8 @@ listed is free (GPL-2.0, GPL-3.0 or Zlib) and may be distributed with the usual 
 
 **`.chd` and `.cue`** belong to PC Engine CD, Mega-CD and PlayStation, and `.chd` and `.pbp` to
 the PSP too: the folder decides which. A Pico cart is a Mega Drive dump, known by its folder too.
+So is an Atari 2600 or 7800 cart named `.bin`: in `Roms/A2600` or `Roms/A7800` it is theirs,
+anywhere else the Mega Drive's; `.a26` and `.a78` are theirs wherever they are.
 
 **PicoDrive** is the Mega Drive's default (its description's priority 90, BlastEm's 80): on the
 RG DS+ it takes about half BlastEm's time a frame (Sonic 5.5 ms against 9.7, BlastEm now and then
@@ -80,10 +85,11 @@ card (`/mnt/roms/BIOS` or the second card's); nibcase uses the card that has the
 | `scph7001.bin` | PlayStation | No | `1e68c231d0896b7eadcad1d7d8e76129` | |
 | `scph101.bin` | PlayStation | No | `6e3735ff4c7dc899ee98981385f6f3d0` | |
 | `PSXONPSP660.bin` | PlayStation | No | `c53ca5908936d412331790f4426c6c33` | |
+| `7800 BIOS (U).rom` | Atari 7800 | No | `0763f1ffb006ddbe32e52d497ee848ae` | Not needed and not looked for by nibcase: the core loads it when it is in the first card's `BIOS/` (`7800 BIOS (E).rom` for a PAL cart) and starts the cart directly when it isn't. Not tried here. |
 
 A system whose BIOS is required doesn't start without it, and says which file is missing and
 where it looked. Checksums are libretro's documentation's (the Handy, Beetle PCE Fast and PCSX
-ReARMed pages) and, for `disksys.rom`, the player's checked file.
+ReARMed and ProSystem pages) and, for `disksys.rom`, the player's checked file.
 
 ## Notes by system
 
@@ -164,6 +170,52 @@ different conversion of a unit is drawn whole, never cut wrongly.
   percentile is about 14.7 ms: occasional frames cost nearly a whole frame. Not yet profiled
   (disc reads and recompiling are suspected); a race not yet measured. Enhanced resolution is
   left off until this is understood. See [validation](validation.md).
+
+### Atari 2600
+
+- **Carts:** `.a26`, or `.bin` in `Roms/A2600`, or zipped. No BIOS. The core knows a cart's
+  hardware (its bank switching, its controllers, its television standard) from its bytes and
+  its own list of games.
+- **The console's switches** are on the DS+'s buttons, and the Play page lists them: Select is
+  Game Select and Start is Game Reset; L and R set the left and right difficulty switches to A,
+  L2 and R2 to B; X sets the TV type switch to Color and Y to Black & white. Stella has the TV
+  type on L3 and R3, which the DS+ doesn't have, so nibcase moves it (`layout.rs`, by the names
+  the core gives: "Color", "Black/White"); Y was the Booster Grip's second button, which gives
+  way. B is Fire; A is the Booster Grip's trigger.
+- **Paddles:** the core recognises a paddle game and plugs paddles itself. Left and Right turn
+  the paddle (the core's Paddle joypad sensitivity option sets how fast) and B is its button;
+  the core also reads the stick's own position for the paddle (Paddle analog sensitivity),
+  which nibcase gives every core. With Stick as D-pad on, as it is by default, the stick does
+  both at once: turn it off for the stick's position alone. Nothing was built for paddles, and
+  none of this was tried: no free paddle game was at hand.
+- **Screen:** Aspect is **Console TV shape** by default and Scale **Integer**. The 2600 draws
+  160 pixels a line, each about twice as wide as it is tall, so square pixels would make the
+  picture taller than wide. The core's shape (Stella 7.0c, with TV effects off) is two wide for
+  each pixel, 320 : 228 for a whole NTSC frame; by whole steps that is 6 x 3 panel pixels for
+  each of the game's, 960 x 684, every column and line the same. That is about a sixth wider
+  than a television drew it (12 : 7 a pixel); the core's **NTSC aspect %** option at 86 (PAL:
+  104) gives the television's width, 826 x 684, with columns of 5 or 6 panel pixels. Fit would
+  fill the panel's height at 3.37 rows a line, uneven without smoothing, and 2600 pictures are
+  bands a line or two tall.
+- **TV effects** (Blargg's composite, S-Video and RGB filters) and **Phosphor mode** stay the
+  core's options; TV effects are off by the core's own default, so the game's pixels are scaled
+  as they are. With a filter on the core draws a wider frame (568 x 228) and reports a
+  narrower shape.
+- **Saves:** states; a 2600 cart has no battery memory.
+
+### Atari 7800
+
+- **Carts:** `.a78` (the dump with its 128-byte header, which tells the core the cart's
+  hardware and controllers), or `.bin` in `Roms/A7800`, or zipped. A cart without a header is
+  looked up in the core's own list.
+- **BIOS:** not needed (table above).
+- **Buttons:** B and A are the pad's left and right buttons, Start is Pause, Select is Select,
+  X is Reset, and L and R the left and right difficulty switches, as ProSystem has them; the
+  Play page lists them. 2600 carts aren't played by this core: they belong in `Roms/A2600`.
+- **Screen:** 320 x 223 (NTSC), by whole steps with square pixels like the other cartridges:
+  960 x 669. On a television the picture is 4:3, about 7% narrower; Console TV shape gives that
+  (892 x 669), with uneven columns in the 7800's 320-wide modes.
+- **Saves:** states; the core offers no battery memory.
 
 ### PSP
 

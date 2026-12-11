@@ -20,6 +20,8 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | PSP | owned games (CSO, ISO) | 1x, copy_image hidden: Ridge Racer 2's race 12.1 ms, God of War's title 13.5, LocoRoco 3.9, Burnout 4.8 | long play, a game's placard |
 | Arcade | MAME's free sets (mamedev.org): Robby Roto, Gridlee, Teeter Torture and 5 more | the core 4.6-7.3 ms average, 11 at worst; no frame over 16.7 | Neo Geo and CPS (BIOS sets, owned games), the button layout, a placard |
 | Mega-CD, 32X, Pico (PicoDrive) | Sonic the Hedgehog and Stalactites through PicoDrive (the Mega Drive and Master System paths); no Mega-CD, 32X or Pico game yet | the core 5.5 ms on average on the DS+ (Sonic; BlastEm 9.7), 4.2 (Stalactites); no frame over 16.7 | a Mega-CD disc with its BIOS, a 32X and a Pico game, a placard through PicoDrive |
+| Atari 2600 | 2048 (free homebrew, MIT) and an original test program, in the build machine | not run on the DS+ yet | everything on the device: the core's cost, the panels, the buttons and switches; a paddle game; real games; RetroAchievements (waits for nibkit) |
+| Atari 7800 | an original test program, in the build machine | not run on the DS+ yet | everything on the device; any real game; the BIOS; RetroAchievements (waits for nibkit) |
 
 ## The first SNES release, 2026-10-20
 
@@ -535,3 +537,69 @@ it; 12.3, 12.4, 12.5 ms with it, every frame then on the panel's refresh (16.68 
 - **Not yet checked:** a Mega-CD disc (no BIOS here), a 32X game and a Pico game;
   RetroAchievements through PicoDrive (its description declares MD and GG, which were
   checked through BlastEm and Gearsystem, not PicoDrive).
+
+## Atari 2600 and 7800 (2026-12-11)
+
+Checked in the build machine only (an aarch64 Arch Linux ARM VM on Apple silicon): the RG DS+
+was not used. Times from it say that a core runs and how two cores compare, not what either
+costs on the DS+'s Cortex-A55.
+
+- **Cores**, built from `packaging/cores/<core>/PKGBUILD` with `-mcpu=cortex-a55`:
+  `libretro-stella` 20250102-1, Stella's own libretro port at its 7.0c release (c4016ea; it
+  reports `Stella 7.0 c4016ea48`, 60 Hz, 31,440 Hz sound, 160 x 228), and `libretro-prosystem`
+  20260822-1 (8a88014; `ProSystem 1.3e 8a88014`, 60 Hz, 320 x 223). Both GPL-2.0-or-later by
+  their own licence files and source notices (ProSystem's BupChip sound, `bupboop/`, zlib-style).
+  Neither is in Arch Linux ARM's repositories.
+- **Games:** 2048 for the Atari 2600 (Carlos Duarte do Nascimento, MIT; `2048.bin` from
+  https://github.com/unwiredben/2048-2600, sha256 `7f8d0bf2...6cdeae`), and two original test
+  programs from `tools/atari-smoke.py` (`Smoke.a26`: 262 lines a frame, a background that changes
+  every line and frame, a playfield coloured by the joystick port and widened by fire, a quiet
+  tone; `Smoke.a78`: a display list list of sixteen zones, a block that moves every frame, a
+  colour from the joystick port, a quiet tone, an A78 header). No free Atari 7800 game was
+  used: the 7800basic samples come as source, and building them needs its compiler and dasm,
+  which weren't built here. Stella's own repository carries homebrew for its profiling builds
+  "by courtesy of" their authors, for that use only: not used.
+- **Stella against stella2014** (`nibcase-test --bench`, 3600 frames, p50 / p99 ms, the VM):
+
+  | Game | Stella 7.0c | stella2014 (7d1361e, Stella 3.9.3) |
+  |---|---|---|
+  | 2048 | 0.42 / 0.57 | 0.13 / 0.16 |
+  | Smoke.a26 | 0.58 / 1.01 | 0.10 / 0.18 |
+
+  The current Stella takes three to six times the old one's time a frame on these two, both
+  far inside a frame in the VM. It is the one registered: its TIA is the accurate one, it
+  knows the carts made since 2014 (the ARM-assisted ones among them, which neither of these
+  games is), and it is maintained. stella2014 isn't packaged. **The DS+ has to say whether
+  that holds there**: if Stella's p99 nears 16.7 ms on an ordinary game, stella2014 is the
+  fallback (`libretro/stella2014-libretro` 7d1361e, GPL-2.0, `make platform=unix`; its names
+  for the console's switches are Stella's, so the button table applies).
+- **ProSystem**, `Smoke.a78`, 3600 frames: p50 0.16 ms, p99 0.46.
+- **States** (`--state-check`): 2048's video and sound continue identically through Stella.
+  Both test programs' video continues identically through Stella and ProSystem and their tone
+  doesn't, from the first samples (the count matches, 10,480 of 10,480), as PicoDrive's and
+  BlastEm's don't: a resumed game's first moment of sound may differ. (2048 is silent in the
+  frames compared.)
+- **Input:** a D-pad press or fire in the bench changes each test program's picture (Stella,
+  stella2014 and ProSystem read port 0's joypad). Stella describes its buttons as B Fire, A
+  Trigger, Y Booster, Select, Start Reset, L / R Left / Right Difficulty A, L2 / R2 Difficulty
+  B, L3 Color, R3 Black/White; the player logs `buttons: Atari 2600 pad: X=Color
+  Y=Black/White`. ProSystem: B 1, A 2, X Console Reset, Select Console Select, Start Console
+  Pause, L / R Left / Right Difficulty, played as the core has them.
+- **The player** (SDL's dummy drivers, `--frames 240 --screenshot`): 2048 and `Smoke.a26` are
+  drawn 960 x 684 on the top panel (the test program's 192 lines 576 rows tall: 6 x 3 panel
+  pixels each), `Smoke.a78` 960 x 669; the bottom panel dark. A paused screenshot shows the
+  Play page with its Controls list. SIGTERM after 3 s: exit 0 and a resume state written
+  (`2048.auto.state` 5,785 bytes, `Smoke.auto.state` 57,072 for the 7800), read again by the
+  next run.
+- **Descriptions** (`nibcase-test --describe`): Stella's 11 options and ProSystem's 4 are
+  declared for `A2600` and `A7800`, priority 100, no `[achievements]`.
+- **Stella prints "File open/read error"** once at load on stderr; the game plays. Not looked
+  into.
+- **Unsupported environment calls**, logged once each: ProSystem 65, 66 and 65581; none for
+  Stella.
+- **Not checked:** anything on the DS+ (the cores' cost there, the picture on the panels, the
+  buttons in hand, sound); a paddle game, a Booster Grip, keypad or driving-controller game;
+  PAL games; ARM-assisted 2600 carts; any real 7800 game, the 7800's High Score Cartridge and
+  its BIOS; DSlot starting a game of either; RetroAchievements
+  ([RetroAchievements](retroachievements.md): nibkit has to name the consoles first).
+

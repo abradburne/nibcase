@@ -18,6 +18,7 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | Master System, Neo Geo Pocket, WonderSwan, PC Engine | not yet | only homebrew to hand, which the service doesn't know: signed in, identified, the memory mapped, "does not recognise this dump" |
 | SG-1000, Disk System, PC Engine CD | not yet | no game with a set to hand |
 | Game & Watch | no | rcheevos 12.4 has no hash rule for `.mgw` units |
+| Atari 2600, Atari 7800 | not yet | no session can start: nib-cheevos' console table has no `A2600` or `A7800` (below); the memory each core shows was checked in the build machine |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
 DSlot description leaves it out. The memory and hashing are rcheevos' for every system, so the
@@ -99,6 +100,37 @@ address once a second, for a check like this).
 Casual: 0 of 71 unlocked`, `cheevos: Achievement unlocked: ... (5 points) -- ...`.
 `NIBCASE_DEBUG=cheevos` adds every request, rcheevos' own messages, the game's hash and how
 `rc_libretro` mapped the console.
+
+## Atari 2600 and 7800
+
+Neither earns yet, and neither can until nibkit names them: `nib_cheevos::hash::console_id`
+knows a console by its `Roms/` folder, and its table (`CONSOLES` in nib-cheevos' `hash.rs`) has
+no `A2600` (rcheevos' `RC_CONSOLE_ATARI_2600`, 25) or `A7800` (`RC_CONSOLE_ATARI_7800`, 51), so
+nibcase starts no session for them and DSlot hashes nothing. That is a change to nibkit (two
+`cart(...)` lines: `a26`, `bin` and `a78`, `bin`), not made here. What could be checked without
+it, in the build machine (rcheevos 12.4 as nibkit vendors it; a small program that loads a core
+and a game and prints `retro_get_memory_size` and any memory map):
+
+- **Atari 2600:** rcheevos' memory is one region, 128 bytes of RAM at $0000 (the console's
+  $80-$FF). Stella gives no memory map; its system RAM memory id is 128 bytes, and the test
+  program's frame counter, kept at the console's $80, reads at its byte 0. So the region is the
+  core's RAM in place. The hash is the whole file (`.a26` or `.bin`). rc_libretro has no rules
+  for Stella's options.
+- **Atari 7800:** rcheevos lays out the whole 64 KiB: the hardware at $0000, RAM at $1800 and
+  its mirrors, cartridge RAM at $4000 (as save RAM), the cartridge at $8000. ProSystem gives no
+  memory map; its system RAM memory id is 65,536 bytes, the console's address space as it is
+  (the test program's counter at $0040 reads at byte $40), so every region but one falls at its
+  own address. The cartridge RAM region is asked of the save RAM memory id, which ProSystem
+  doesn't have (0 bytes): rcheevos fills $4000-$7FFF with nothing, and a set that reads a
+  cart's own RAM there would see zeros. The hash leaves out a 128-byte A78 header (`ATARI7800`
+  at its byte 1) and is the whole file otherwise, so a headered `.a78` and its bare `.bin` are
+  one game. rc_libretro has no rules for ProSystem's options.
+
+To declare them, once nibkit knows the folders: play one game of each with a set on the DS+
+(DSlot's sign-in, `NIBCASE_DEBUG=cheevos`), see the placard, and add them to
+`System::achievements`. For the 7800 choose a game whose set reads RAM below $4000, and try one
+with RAM on the cart ($4000) to see what the zeros cost. Each needs a game the service has a
+set for, the player's own: the free game and the test programs used here weren't looked up.
 
 ## The PSP
 

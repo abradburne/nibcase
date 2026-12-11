@@ -1,0 +1,23 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# Atari 2600. Stella's own libretro port (src/os/libretro), at its 7.0c release. GPL-2.0-or-later
+# (Copyright.txt, License.txt).
+pkgname=libretro-stella
+pkgver=20250102
+pkgrel=1
+pkgdesc='Stella (Atari 2600) libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/stella-emu/stella'
+license=(GPL-2.0-or-later)
+depends=(gcc-libs)
+makedepends=(git)
+source=("stella::git+https://github.com/stella-emu/stella.git#commit=c4016ea4891cb0f90979cb35182214af4c1cb4e7")
+sha256sums=('SKIP')
+build() {
+    make -C "$srcdir/stella/src/os/libretro" platform=unix \
+        CC='gcc -mcpu=cortex-a55' CXX='g++ -mcpu=cortex-a55' -j"$(nproc)"
+}
+package() {
+    install -Dm755 "$srcdir/stella/src/os/libretro/stella_libretro.so" "$pkgdir/usr/lib/libretro/stella_libretro.so"
+    install -Dm644 "$srcdir/stella/License.txt" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 "$srcdir/stella/Copyright.txt" "$pkgdir/usr/share/licenses/$pkgname/Copyright.txt"
+}

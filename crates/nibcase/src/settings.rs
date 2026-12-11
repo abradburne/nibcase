@@ -49,6 +49,14 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// (960 x 544) by whole steps with square pixels, as every cartridge's is; its stick is the PSP's.
 /// An arcade board's picture is the shape of its cabinet's 4:3 monitor (3:4 for an upright one),
 /// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps.
+/// An Atari 2600's 160 pixels a line are each about twice as wide as tall on a television, so
+/// it is shown at the shape the core gives (Stella: each pixel two wide, 320 : 228 for the whole
+/// frame) rather than with square pixels, which would make the picture taller than wide. By
+/// whole steps that is 6 x 3 panel pixels for each of the game's, 960 x 684 of the panel's 1024
+/// x 768: every column and line the same size, which fitting to the panel's height (3.37 rows a
+/// line) would not give, and its pictures are bands of colour a line or two tall. An Atari
+/// 7800's 320 x 223 is within a tenth of square, so it keeps square pixels by whole steps (960 x
+/// 669) as the other cartridges do: its 320-wide text stays even.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(
@@ -65,7 +73,7 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "aspect",
             "Aspect",
             &[("square", "Square pixels"), ("tv", "Console TV shape")],
-            if matches!(system, "PS" | "ARCADE") {
+            if matches!(system, "PS" | "ARCADE" | "A2600") {
                 "tv"
             } else {
                 "square"

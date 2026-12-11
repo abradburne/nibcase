@@ -45,6 +45,11 @@ pub enum System {
     /// Sega's Pico, the children's console: its carts are Mega Drive dumps (`.md`), so known by
     /// their folder, `PICO`.
     Pico,
+    /// Atari 2600 (VCS): `.a26` carts, or `.bin` in its folder, `A2600`. No BIOS.
+    Atari2600,
+    /// Atari 7800 ProSystem: `.a78` carts (with their header), or `.bin` in its folder, `A7800`.
+    /// The BIOS is the player's own and not needed (the core starts a cart without it).
+    Atari7800,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -116,6 +121,14 @@ pub const CORES: &[CoreSpec] = &[
             System::GameGear,
             System::Sg1000,
         ],
+    },
+    CoreSpec {
+        name: "stella",
+        systems: &[System::Atari2600],
+    },
+    CoreSpec {
+        name: "prosystem",
+        systems: &[System::Atari7800],
     },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
@@ -229,7 +242,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 21] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -249,6 +262,8 @@ impl System {
         Self::MegaCd,
         Self::Sega32x,
         Self::Pico,
+        Self::Atari2600,
+        Self::Atari7800,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -275,6 +290,8 @@ impl System {
             Self::MegaCd => "SEGACD",
             Self::Sega32x => "32X",
             Self::Pico => "PICO",
+            Self::Atari2600 => "A2600",
+            Self::Atari7800 => "A7800",
         }
     }
     pub fn label(self) -> &'static str {
@@ -298,6 +315,8 @@ impl System {
             Self::MegaCd => "Mega-CD",
             Self::Sega32x => "32X",
             Self::Pico => "Pico",
+            Self::Atari2600 => "Atari 2600",
+            Self::Atari7800 => "Atari 7800",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -327,6 +346,9 @@ impl System {
             Self::Sega32x => &["32x"],
             // A Pico cart is a Mega Drive dump: its folder decides.
             Self::Pico => &["md", "bin"],
+            // .bin is the Mega Drive's outside these folders: the folder decides.
+            Self::Atari2600 => &["a26", "bin"],
+            Self::Atari7800 => &["a78", "bin"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -486,6 +508,28 @@ pub fn option_default<'a>(id: &str, option: &'a crate::OptionDef) -> &'a str {
         "disabled"
     } else {
         &option.default
+    }
+}
+
+/// The console's buttons and switches as the Play page lists them, for a system whose console
+/// has switches a pad doesn't spell out: the Atari 2600's (Stella's places for them, with Color
+/// and Black/White moved to X and Y by the player's `layout.rs`) and the 7800's (ProSystem's).
+pub fn controls(system: System) -> &'static [(&'static str, &'static str)] {
+    match system {
+        System::Atari2600 => &[
+            ("B", "Fire"),
+            ("Select / Start", "Game Select / Game Reset"),
+            ("L / L2", "Left difficulty A / B"),
+            ("R / R2", "Right difficulty A / B"),
+            ("X / Y", "TV type: Color / Black & white"),
+        ],
+        System::Atari7800 => &[
+            ("B / A", "Left button / Right button"),
+            ("Start / Select", "Pause / Select"),
+            ("X", "Reset"),
+            ("L / R", "Left / Right difficulty"),
+        ],
+        _ => &[],
     }
 }
 
@@ -713,5 +757,39 @@ mod tests {
         assert!(System::Sega32x.takes(Path::new("Coast.zip")));
         assert_eq!(System::MegaCd.bios_one_of().len(), 3);
         assert!(System::MegaDrive.bios_one_of().is_empty());
+    }
+    #[test]
+    fn atari_2600_and_7800() {
+        for (name, system) in [
+            ("Coast.a26", System::Atari2600),
+            ("Coast.A26.zip", System::Atari2600),
+            ("/Roms/A2600/Coast.bin", System::Atari2600),
+            ("/Roms/A2600/Coast.zip", System::Atari2600),
+            ("Coast.a78", System::Atari7800),
+            ("/Roms/A7800/Coast.bin", System::Atari7800),
+            ("/Roms/A7800/Coast.zip", System::Atari7800),
+            // Outside their folders a .bin is a Mega Drive cart.
+            ("Coast.bin", System::MegaDrive),
+        ] {
+            assert_eq!(System::from_rom(Path::new(name)), Some(system), "{name}");
+        }
+        assert_eq!(System::Atari2600.default_core(), "stella");
+        assert_eq!(System::Atari7800.default_core(), "prosystem");
+        assert_eq!(
+            System::from_core(Path::new("/usr/lib/libretro/stella_libretro.so")),
+            Some(System::Atari2600)
+        );
+        assert_eq!(
+            System::of_core(Path::new("prosystem_libretro.so")),
+            [System::Atari7800]
+        );
+        // No BIOS is asked for: the 7800's is the player's to add, and the core plays without.
+        for system in [System::Atari2600, System::Atari7800] {
+            assert_eq!(system.bios(), None);
+            assert!(system.optional_bios().is_empty() && !system.discs());
+            assert!(system.takes(Path::new("Coast.zip")));
+            assert!(!controls(system).is_empty());
+        }
+        assert!(controls(System::Snes).is_empty());
     }
 }
