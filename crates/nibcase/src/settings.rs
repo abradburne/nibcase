@@ -48,14 +48,18 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// shape; its pad is the player's choice. A PSP game's 480 x 272 is twice as large on the panel
 /// (960 x 544) by whole steps with square pixels, as every cartridge's is; its stick is the PSP's.
 /// An arcade board's picture is the shape of its cabinet's 4:3 monitor (3:4 for an upright one),
-/// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps.
+/// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps. A Neo Geo
+/// CD game is the arcade Neo Geo's picture on a television: the same. A PC-FX game changes
+/// resolution too (256 or 341 pixels across, 240 or 480 lines, its video at others) on a 4:3
+/// television: fitted at the TV's shape, as the PlayStation's. A SuperGrafx game is a PC
+/// Engine's picture: whole steps, square pixels.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(
             "scale",
             "Scale",
             &[("integer", "Integer"), ("fit", "Fit")],
-            if matches!(system, "GW" | "PS") {
+            if matches!(system, "GW" | "PS" | "PCFX") {
                 "fit"
             } else {
                 "integer"
@@ -65,7 +69,7 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "aspect",
             "Aspect",
             &[("square", "Square pixels"), ("tv", "Console TV shape")],
-            if matches!(system, "PS" | "ARCADE") {
+            if matches!(system, "PS" | "ARCADE" | "PCFX" | "NEOCD") {
                 "tv"
             } else {
                 "square"

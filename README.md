@@ -20,6 +20,9 @@ licences.
 | Atari Lynx | `Roms/LYNX` | `.lnx` | Handy | `lynxboot.img`, required |
 | PC Engine | `Roms/PCE` | `.pce` | Beetle PCE Fast | |
 | PC Engine CD | `Roms/PCECD` | `.cue` `.chd` | Beetle PCE Fast | `syscard3.pce`, required |
+| PC Engine SuperGrafx | `Roms/SGFX` | `.sgx` `.pce` | Beetle SuperGrafx | |
+| PC-FX | `Roms/PCFX` | `.chd` `.cue` `.m3u` | Beetle PC-FX | `pcfx.rom`, required |
+| Neo Geo CD | `Roms/NEOCD` | `.chd` `.cue` | NeoCD (**non-commercial licence**) | your console's, in `BIOS/neocd/`, required |
 | Neo Geo Pocket (Color) | `Roms/NGP` | `.ngp` `.ngc` | Beetle NeoPop | |
 | WonderSwan (Color) | `Roms/WS` | `.ws` `.wsc` | Beetle Cygne | |
 | Game & Watch | `Roms/GW` | `.mgw` | gw-libretro | |

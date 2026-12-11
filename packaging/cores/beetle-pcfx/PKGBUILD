@@ -1,0 +1,20 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# NEC PC-FX; the player's own pcfx.rom is required. GPL-2.0 (COPYING).
+pkgname=libretro-beetle-pcfx
+pkgver=20260904
+pkgrel=1
+pkgdesc='Beetle PC-FX (NEC PC-FX) libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/libretro/beetle-pcfx-libretro'
+license=(GPL-2.0-only)
+depends=(gcc-libs)
+makedepends=(git)
+source=("pcfx::git+https://github.com/libretro/beetle-pcfx-libretro.git#commit=c1650bad5fbdcc3c3ccd45e29e3983e1ccf16cff")
+sha256sums=('SKIP')
+build() {
+    make -C "$srcdir/pcfx" platform=unix CC='gcc -mcpu=cortex-a55' CXX='g++ -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/pcfx/mednafen_pcfx_libretro.so" "$pkgdir/usr/lib/libretro/mednafen_pcfx_libretro.so"
+    install -Dm644 "$srcdir/pcfx/COPYING" "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

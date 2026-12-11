@@ -19,6 +19,7 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | PlayStation | an owned Gran Turismo, HLE BIOS | boots to car select; p50 2.1 ms, p99 14.7 ms | a race, the spikes' cause, multi-disc, DualShock, a real BIOS |
 | PSP | owned games (CSO, ISO) | 1x, copy_image hidden: Ridge Racer 2's race 12.1 ms, God of War's title 13.5, LocoRoco 3.9, Burnout 4.8 | long play, a game's placard |
 | Arcade | MAME's free sets (mamedev.org): Robby Roto, Gridlee, Teeter Torture and 5 more | the core 4.6-7.3 ms average, 11 at worst; no frame over 16.7 | Neo Geo and CPS (BIOS sets, owned games), the button layout, a placard |
+| SuperGrafx, PC-FX, Neo Geo CD | HuC's SuperGrafx example; placeholders for the two BIOS systems | not run on the device | everything on the device; any PC-FX or Neo Geo CD game |
 | Mega-CD, 32X, Pico (PicoDrive) | Sonic the Hedgehog and Stalactites through PicoDrive (the Mega Drive and Master System paths); no Mega-CD, 32X or Pico game yet | the core 5.5 ms on average on the DS+ (Sonic; BlastEm 9.7), 4.2 (Stalactites); no frame over 16.7 | a Mega-CD disc with its BIOS, a 32X and a Pico game, a placard through PicoDrive |
 
 ## The first SNES release, 2026-10-20
@@ -535,3 +536,45 @@ it; 12.3, 12.4, 12.5 ms with it, every frame then on the panel's refresh (16.68 
 - **Not yet checked:** a Mega-CD disc (no BIOS here), a 32X game and a Pico game;
   RetroAchievements through PicoDrive (its description declares MD and GG, which were
   checked through BlastEm and Gearsystem, not PicoDrive).
+
+## SuperGrafx, PC-FX and Neo Geo CD (2026-12-11)
+
+Build machine only (the ARM VM); nothing here was run on the RG DS+.
+
+- **Cores:** Beetle SuperGrafx from Arch Linux ARM's package (`20261006.014627.g9c11dcd213a7-1`,
+  upstream 9c11dcd, "v1.29.0"); Beetle PC-FX built pinned at c1650ba ("v0.9.36.5") and NeoCD at
+  b1e04c7 ("2022") from `packaging/cores/`, both with `-mcpu=cortex-a55`. `nibcase-test
+  --describe` gives 27, 10 and 7 options, for `SGFX`, `PCFX` and `NEOCD` alone, priority 100.
+- **SuperGrafx** (`sgx_test.sgx`, HuC's SuperGrafx example, built from pce-devel/huc 54f5c73):
+  1800 frames, 256 x 240, p50 0.26 ms, p99 0.37; the picture shows "SGX hardware found" and
+  both layers. The same file named `.pce`: plays as a PC Engine (the example halts, "SGX not
+  hardware found"); with `sgx_forcesgx=enabled`, the same frames as the `.sgx`. Zipped: the same
+  frames. Through Beetle PCE Fast: loads, no SuperGrafx hardware. A PC Engine game (HuC's shmup)
+  through both cores: identical frames, p50 0.17 and 0.18 ms.
+- **SuperGrafx states:** `--state-check` continues the picture identically; the sound is 2
+  samples off in 10 frames (14744 / 14742), the same result Beetle PCE Fast gives here and on
+  the device (above). In the player (SDL's dummy drivers): 768 x 672 on the top screen (3x), a
+  resume state and the 2 KiB backup RAM written at exit and on SIGTERM (exit 0).
+- **PC-FX without `pcfx.rom`:** "PC-FX needs pcfx.rom in `<dir>` (or use --bios DIR)". With a
+  placeholder file (a megabyte of zeros, no BIOS at all) and a blank one-track cue made for the
+  test, the core loads and runs 1800 frames (256 x 232, p50 1.39 ms, p99 3.13; a black picture:
+  nothing boots). An `.m3u` naming the cue loads the same. `--state-check`: the picture
+  continues, the sound 2 samples off in 10 frames as above. The player writes the resume state
+  and a 64 KiB backup RAM, and says "PC-FX pad: Y=III B=II A=I X=IV L=V R=VI Select=Select
+  Start=Run". No PC-FX program was run: the core needs the BIOS to boot anything, and none was
+  used.
+- **Neo Geo CD without a BIOS:** "no Neo Geo CD BIOS in `<dir>`/neocd: add your console's
+  (neocd_z.rom, ...)", exit 1. With a placeholder in `BIOS/neocd/` (zeros) nibcase links it into
+  its own folder (the link resolves; one left from another card is removed) and starts; the
+  core passes the file over ("No BIOS found. Falling back to the built-in high level BIOS,
+  which is incomplete") and, on the blank cue, "HLE BIOS: this is not an ISO 9660 disc": 1800
+  frames of black, 304 x 224, p50 0.13 ms, `--state-check` matching. A loose `NEOCD_T.ROM` in
+  `BIOS/` is found and linked. The core's memory card (`neocd.srm`, 8 KiB) lands in nibcase's
+  folder, not the player's.
+- **Not checked:** any PC-FX or Neo Geo CD game or homebrew (no BIOS was used, and no Neo Geo CD
+  homebrew image could be fetched from its author's page: the 240p Test Suite's is behind
+  itch.io's download page, Neo Thunder's site has a certificate that doesn't verify); the Neo
+  Geo CD's 4:3 picture and the PC-FX's fitted one in a screenshot (both pictures were black: the
+  shape rests on the core reporting 4:3 with `neocd_aspect_ratio = 4:3 DAR`, which `--describe`
+  shows as the default, and on the PlayStation's fit path); the CD Speed Hack's effect; a real
+  SuperGrafx game; everything on the device; RetroAchievements (see that page).

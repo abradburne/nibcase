@@ -18,6 +18,7 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | Master System, Neo Geo Pocket, WonderSwan, PC Engine | not yet | only homebrew to hand, which the service doesn't know: signed in, identified, the memory mapped, "does not recognise this dump" |
 | SG-1000, Disk System, PC Engine CD | not yet | no game with a set to hand |
 | Game & Watch | no | rcheevos 12.4 has no hash rule for `.mgw` units |
+| SuperGrafx, PC-FX, Neo Geo CD | not yet | nib-cheevos has no console for their folders yet, and no game with a set to hand: see below |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
 DSlot description leaves it out. The memory and hashing are rcheevos' for every system, so the
@@ -108,3 +109,31 @@ service refused. A UMD is identified by rhash's rule, its `PARAM.SFO` and `EBOOT
 a CSO (nib-cheevos' CSO reader) or a DVD CHD (its CHD reader); a PSN download by its whole
 `EBOOT.PBP`. rcheevos' only rule for PPSSPP is that cheats be off: the option is hidden. The core
 has RetroAchievements of its own built in, unused: nibcase's session is the one signed in.
+
+## SuperGrafx, PC-FX and Neo Geo CD
+
+Not earned yet, and not declared. What was checked (2026-12-11, by reading rcheevos 12.4 as
+nib-cheevos vendors it, and the cores; nothing was played against the service):
+
+- **SuperGrafx**: the service has no SuperGrafx console. Its games are filed under the PC
+  Engine, `RC_CONSOLE_PC_ENGINE` (8): rhash gives `.sgx` to the PC Engine's rule (the whole
+  file, a 512-byte copier header left out). The PC Engine's memory in rcheevos is 8 KiB of
+  system RAM and the CD's RAM; the SuperGrafx has 32 KiB, which Beetle SuperGrafx shows as its
+  system RAM (and 2 KiB of backup RAM as save RAM). rcheevos has no rule against any of the
+  core's settings.
+- **PC-FX**: `RC_CONSOLE_PCFX` (49), hashed from the disc's boot program (`rc_hash_pcfx_cd`);
+  2 MiB of system RAM and the internal and external backup RAM. Beetle PC-FX shows 2 MiB as its
+  system RAM and its backup RAM as save RAM, through the memory ids. No setting is ruled out.
+- **Neo Geo CD**: `RC_CONSOLE_NEO_GEO_CD` (56), hashed from the disc's `IPL.TXT` and the
+  programs it names; the 68000's work RAM. NeoCD gives a memory map
+  (`RETRO_ENVIRONMENT_SET_MEMORY_MAPS`) and the memory ids. rcheevos rules out one setting, the
+  Universe BIOS (`neocd_bios` beginning `uni-bios`), which is why nibcase doesn't ask for that
+  file; the CD Speed Hack and Skip CD Loading are allowed.
+
+What is missing: **nib-cheevos' console table** (`nib_cheevos::hash::CONSOLES`, nibkit 0.4.1 and
+0.5.0) has no entry for `SGFX`, `PCFX` or `NEOCD`, so nibcase logs "SGFX has no RetroAchievements
+console" and DSlot can't hash their games. It needs `SGFX` as id 8 (`sgx`, `pce`), `PCFX` as 49
+and `NEOCD` as 56 (discs). After that, each system needs one game with a set played to its
+placard on the device with `NIBCASE_DEBUG=cheevos` (for the SuperGrafx one of its own games, which use the
+memory past the PC Engine's 8 KiB; any PC-FX and Neo Geo CD game the service knows), the memory lines
+checked against the above, and then the system added to `System::achievements`.

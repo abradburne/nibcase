@@ -1,0 +1,27 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# SNK Neo Geo CD; the player's own BIOS in BIOS/neocd/. The core's own code is LGPL-3.0
+# (LICENSE.md), its YM2610 MAME's (ym2610.h says GPL-2.0-or-later; ym2610.cpp gives copyright
+# lines alone), its 68000 (Musashi) MIT, and its Z80 (src/3rdparty/z80/z80.cpp, Juergen
+# Buchmueller) "freeware for non-commercial purposes": the library as built is non-commercial.
+# The Z80's terms are in its source file's header, installed beside the licence.
+pkgname=libretro-neocd
+pkgver=20261003
+pkgrel=1
+pkgdesc='NeoCD (SNK Neo Geo CD) libretro core for nibOS (non-commercial: its Z80 core)'
+arch=(aarch64)
+url='https://github.com/libretro/neocd_libretro'
+license=(LGPL-3.0-only GPL-2.0-or-later MIT LicenseRef-Z80-Buchmueller)
+depends=(gcc-libs)
+makedepends=(git)
+source=("neocd::git+https://github.com/libretro/neocd_libretro.git#commit=b1e04c738cb48a1dae0574b8877f6a116d270ca1")
+sha256sums=('SKIP')
+build() {
+    make -C "$srcdir/neocd" platform=unix CC='gcc -mcpu=cortex-a55' CXX='g++ -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/neocd/neocd_libretro.so" "$pkgdir/usr/lib/libretro/neocd_libretro.so"
+    install -Dm644 "$srcdir/neocd/LICENSE.md" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.md"
+    # The Z80's terms (non-commercial): the comment that heads its source.
+    sed -n '1,/\*\//p' "$srcdir/neocd/src/3rdparty/z80/z80.cpp" |
+        install -Dm644 /dev/stdin "$pkgdir/usr/share/licenses/$pkgname/LICENSE.z80"
+}
