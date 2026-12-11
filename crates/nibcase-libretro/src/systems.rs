@@ -52,6 +52,9 @@ pub enum System {
     /// TIC-80, the fantasy computer, by its own libretro core: `.tic` carts. Its folder is
     /// `TIC80`.
     Tic80,
+    /// WASM-4, the WebAssembly fantasy console, by its own libretro core: `.wasm` carts. Its
+    /// folder is `WASM4`.
+    Wasm4,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -135,6 +138,11 @@ pub const CORES: &[CoreSpec] = &[
         name: "tic80",
         systems: &[System::Tic80],
     },
+    // WASM-4's own native runtime, with wasm3.
+    CoreSpec {
+        name: "wasm4",
+        systems: &[System::Wasm4],
+    },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
 /// and so does the player without `--core` ([`System::default_core`]). 100; PicoDrive 90, below
@@ -164,30 +172,37 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
     // A TIC-80 cart that uses the mouse gets the stick as one (R2 and L2 its buttons, L to
     // slow it): the core's own default is a real mouse, which a handheld hasn't.
     ("tic80", &[("tic80_pointer_device", "left_analog")]),
+    // WASM-4's sound through the frames (libretro's batch of samples). The core's default is
+    // libretro's audio callback, which nibcase doesn't offer a core: it played silent.
+    ("wasm4", &[("wasm4_audio_type", "normal")]),
 ];
 
 /// Core options never shown, in the player's menu or DSlot's, by core: keys, or the start of
 /// keys ending in `*`. PPSSPP's networking (a MAC address and a server's address digit by digit,
 /// for ad hoc play nibcase has no way to set up), its backend (nibcase's context is OpenGL ES
-/// only) and its cheats (RetroAchievements refuses a game played with them).
-pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[(
-    "ppsspp",
-    &[
-        "ppsspp_backend",
-        "ppsspp_cheats",
-        "ppsspp_change_mac_address*",
-        "ppsspp_pro_ad_hoc_server_address*",
-        "ppsspp_change_pro_ad_hoc_server_address",
-        "ppsspp_enable_builtin_pro_ad_hoc_server",
-        "ppsspp_enable_wlan",
-        "ppsspp_wlan_channel",
-        "ppsspp_enable_upnp",
-        "ppsspp_upnp_use_original_port",
-        "ppsspp_port_offset",
-        "ppsspp_forced_first_connect",
-        "ppsspp_minimum_timeout",
-    ],
-)];
+/// only) and its cheats (RetroAchievements refuses a game played with them). WASM-4's Audio
+/// type, whose other choice (libretro's audio callback) is silence here.
+pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
+    (
+        "ppsspp",
+        &[
+            "ppsspp_backend",
+            "ppsspp_cheats",
+            "ppsspp_change_mac_address*",
+            "ppsspp_pro_ad_hoc_server_address*",
+            "ppsspp_change_pro_ad_hoc_server_address",
+            "ppsspp_enable_builtin_pro_ad_hoc_server",
+            "ppsspp_enable_wlan",
+            "ppsspp_wlan_channel",
+            "ppsspp_enable_upnp",
+            "ppsspp_upnp_use_original_port",
+            "ppsspp_port_offset",
+            "ppsspp_forced_first_connect",
+            "ppsspp_minimum_timeout",
+        ],
+    ),
+    ("wasm4", &["wasm4_audio_type"]),
+];
 
 /// Whether a core's option is never shown ([`HIDDEN_OPTIONS`]).
 pub fn hidden_option(core: &str, key: &str) -> bool {
@@ -252,7 +267,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -274,6 +289,7 @@ impl System {
         Self::Pico,
         Self::Pico8,
         Self::Tic80,
+        Self::Wasm4,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -302,6 +318,7 @@ impl System {
             Self::Pico => "PICO",
             Self::Pico8 => "PICO8",
             Self::Tic80 => "TIC80",
+            Self::Wasm4 => "WASM4",
         }
     }
     pub fn label(self) -> &'static str {
@@ -327,6 +344,7 @@ impl System {
             Self::Pico => "Pico",
             Self::Pico8 => "PICO-8",
             Self::Tic80 => "TIC-80",
+            Self::Wasm4 => "WASM-4",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -360,6 +378,7 @@ impl System {
             // `.png` alone is a picture.
             Self::Pico8 => &["p8"],
             Self::Tic80 => &["tic"],
+            Self::Wasm4 => &["wasm"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -770,6 +789,43 @@ mod tests {
             handheld_default("tic80", "tic80_pointer_device"),
             Some("left_analog")
         );
+    }
+    /// WASM-4: `.wasm` carts, zipped or not; sound through the frames, the only way nibcase
+    /// takes it.
+    #[test]
+    fn wasm4_carts() {
+        for name in [
+            "Antcopter.wasm",
+            "Antcopter.WASM",
+            "Antcopter.wasm.zip",
+            "/Roms/WASM4/2048.wasm",
+        ] {
+            assert_eq!(
+                System::from_rom(Path::new(name)),
+                Some(System::Wasm4),
+                "{name}"
+            );
+        }
+        for name in ["Antcopter.tic", "Antcopter.wat"] {
+            assert_ne!(
+                System::from_rom(Path::new(name)),
+                Some(System::Wasm4),
+                "{name}"
+            );
+        }
+        assert_eq!(System::from_id("WASM4"), Some(System::Wasm4));
+        assert_eq!(System::Wasm4.default_core(), "wasm4");
+        assert_eq!(
+            System::of_core(Path::new("wasm4_libretro.so")),
+            [System::Wasm4]
+        );
+        assert!(!System::Wasm4.achievements() && System::Wasm4.bios().is_none());
+        assert_eq!(
+            handheld_default("wasm4", "wasm4_audio_type"),
+            Some("normal")
+        );
+        assert!(hidden_option("wasm4", "wasm4_audio_type"));
+        assert!(!hidden_option("wasm4", "wasm4_touchscreen_hold_frames"));
     }
     #[test]
     fn a_cores_environment_is_added_to() {

@@ -35,6 +35,7 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// height) with square pixels, as it is drawn: the defaults, nothing of its own.
 /// A TIC-80 cart's picture is 256 x 144 with the border the core draws round its 240 x 136, four
 /// times its size by whole steps (1024 x 576, the panel's full width): the defaults too.
+/// A WASM-4 cart's 160 x 160 is four times its size (640 x 640), square: the defaults again.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(

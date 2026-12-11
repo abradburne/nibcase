@@ -24,6 +24,13 @@
     core's "state" was that same save memory, so the package turns states off.
   - Not yet run on the RG DS+, and no RetroAchievements yet: nibkit's nib-cheevos doesn't name
     the console (docs/retroachievements.md).
+- **WASM-4 carts** (`.wasm`, `Roms/WASM4`), through WASM-4's own core with wasm3
+  (`nibcase-wasm4`, ISC and MIT), built pinned (`packaging/cores/wasm4/`).
+  - 160 x 160, four times its size (640 x 640). WASM-4's X is A and its Z is B.
+  - Sound through the frames: the core's Audio type is "normal" by default here and hidden,
+    its own default (libretro's audio callback) being silence in nibcase.
+  - A cart's disk (1,024 bytes) is its battery save; save states and the resume point work.
+  - Not yet run on the RG DS+, and no RetroAchievements yet (nibkit, as TIC-80).
 
 ## 0.3.2
 

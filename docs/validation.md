@@ -22,6 +22,7 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | Mega-CD, 32X, Pico (PicoDrive) | Sonic the Hedgehog and Stalactites through PicoDrive (the Mega Drive and Master System paths); no Mega-CD, 32X or Pico game yet | the core 5.5 ms on average on the DS+ (Sonic; BlastEm 9.7), 4.2 (Stalactites); no frame over 16.7 | a Mega-CD disc with its BIOS, a 32X and a Pico game, a placard through PicoDrive |
 | PICO-8 (FAKE-08) | eight free carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, a long game |
 | TIC-80 | TIC-80's own demo carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, the stick as the mouse, a placard (needs nibkit) |
+| WASM-4 | eight carts from WASM-4's own archive, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, a placard (needs nibkit) |
 
 ## The first SNES release, 2026-10-20
 
@@ -613,3 +614,35 @@ frame's cost is given. "Runs" means it ran there.
 - **Not checked:** anything on the device; the stick as the mouse (no stick on the build
   machine: only that the option is set and pad carts play the same); sound by ear;
   RetroAchievements (below, and docs/retroachievements.md).
+
+## WASM-4 (2026-12-11)
+
+Built and run in the aarch64 build machine only: **nothing here was run on the RG DS+**, and no
+frame's cost is given.
+
+- **Core:** WASM-4 a79314d (2026-11-17; reports `WASM-4 v1 a79314d`, 60 Hz, 44,100 Hz sound,
+  160 x 160) with wasm3 d77cd81, built from `packaging/cores/wasm4/PKGBUILD` (CMake and Ninja,
+  `-mcpu=cortex-a55`). Two things the package's build puts right: libm is named (the core's
+  own build doesn't link it, and `nibcase-test` could not load it: `undefined symbol: powf`),
+  and it is configured from inside the source, or the core reports `v1 unknown`.
+- **Carts:** eight from the archive in WASM-4's own repository (`site/static/carts/`, licensed
+  there CC BY-NC-SA 4.0): 2048, Antcopter, Cosmic Hopper, Disk-0 Madness, Formula 1, Glowfish
+  Chess, Kittygame and Lakeshooter. None committed.
+- **Played** (`nibcase-test --bench <core> <cart> --frames 900 --press ...`, frames looked at):
+  all eight run and take input. One line, Antcopter: `core=WASM-4 version=v1 a79314d frames=900
+  fps=60.00000 size=160x160 video=4502f6e420677ce9 audio=7999b34a59613435`.
+- **Sound:** with the core's own default (Audio type "callback") every cart's sound is empty
+  (no samples at all: `audio=cbf29ce484222325`); with "normal", the default here, each cart's
+  differs. Not heard.
+- **Save states** (`--state-check`): the picture continues the same after a load for all eight;
+  the sound too for four, and for the other four it differs from the first sample (a note
+  sounding when the state was made isn't in the state): `save-state continuation differs:
+  video_match=true, audio_match=false`.
+- **In the player** (headless): Antcopter for 600 frames exits 0, and on SIGTERM exits 0; the
+  log has `Using normal audio` and the buttons (`A=X B=Z`); the saves folder holds
+  `antcopter.srm` and `antcopter.auto.state`. The log also has `unsupported environment call
+  65` and `66`, which the core asks and does without.
+- **Checks:** `make check` passes (`wasm4_carts`, `registration.rs`).
+- **Not checked:** anything on the device; sound by ear; a cart that saves to disk, across two
+  runs; mouse carts (not playable).
+

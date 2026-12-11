@@ -20,6 +20,7 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | Game & Watch | no | rcheevos 12.4 has no hash rule for `.mgw` units |
 | PICO-8 | no | not a console the service has: rcheevos 12.4 has no id for it (`RC_CONSOLE_PICO`, 68, is Sega's Pico) and no hash rule for `.p8` or `.p8.png` |
 | TIC-80 | not yet | no session can start: nib-cheevos doesn't name the console yet. rcheevos' side and the core's memory were read ([below](#the-fantasy-consoles-and-the-arduboy)) |
+| WASM-4 | not yet | the same: nib-cheevos doesn't name the console yet |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
 DSlot description leaves it out. The memory and hashing are rcheevos' for every system, so the
@@ -129,4 +130,10 @@ nothing up. That list is nibkit's to change.
   `cart("TIC80", 65, "TIC-80", &["tic"])`. Then, on the device, one cart with a set, played to
   its placard with `NIBCASE_DEBUG=cheevos`: the player's own, from the service's TIC-80 list
   (TIC-80's demo carts aren't known to it).
+- **WASM-4**: `RC_CONSOLE_WASM4` (72). A cart's hash is the MD5 of its whole file (`.wasm`).
+  rcheevos maps one region, 64 KiB of system RAM at $000000 (the disk isn't mapped: a game
+  can't read it without loading it into its memory); the core gives system RAM of 64 KiB (the
+  cart's linear memory) and the 1,024-byte disk as save RAM. `rc_libretro.c` rules out no
+  option. Needed in nibkit: `cart("WASM4", 72, "WASM-4", &["wasm"])`. Then one cart with a
+  set, played to its placard on the device.
 

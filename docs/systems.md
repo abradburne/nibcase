@@ -32,12 +32,13 @@ game; disc systems never do.
 | PSP | `PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP | GPL-2.0-or-later | `libretro-ppsspp-nibos`, release v1.20.4 |
 | PICO-8 | `PICO8` | `.p8.png` `.p8` | FAKE-08 | MIT | `libretro-fake08`, pinned 814991a, two patches |
 | TIC-80 | `TIC80` | `.tic` | TIC-80 | MIT | `libretro-tic80`, pinned v1.4.1 (b3dbd59), one patch |
+| WASM-4 | `WASM4` | `.wasm` | WASM-4 (with wasm3) | ISC; wasm3 MIT | `libretro-wasm4`, pinned a79314d |
 | Arcade | `ARCADE` | a set: `.zip` `.7z` | FinalBurn Neo | **Non-commercial** (FB Neo licence) | `libretro-fbneo`, pinned d15071a |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-fake08`, `nibcase-tic80`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-fake08`, `nibcase-tic80`, `nibcase-wasm4`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -268,6 +269,26 @@ A fantasy computer: no machine and no BIOS. The core is TIC-80's own, at its rel
   **No save states and no resume point**: what the core serialized was that same 1 KiB, none
   of the game, so a "state" put nothing back. The package turns them off
   (`0001-libretro-no-save-states.patch`).
+- **RetroAchievements:** not yet ([retroachievements.md](retroachievements.md)).
+
+### WASM-4
+
+A fantasy console whose carts are WebAssembly: no machine and no BIOS. The core is WASM-4's own
+native runtime, with wasm3 to run the carts.
+
+- **Picture:** 160 x 160, four times its size by whole steps (640 x 640), square pixels: the
+  defaults.
+- **Controls:** WASM-4's X (its first button) is A and its Z is B, as the core has them; the
+  DS+'s X and Y press them too. WASM-4 has four gamepads; nibcase plays the first.
+- **Sound:** the core's default is libretro's audio callback, which nibcase doesn't offer a
+  core, and with it a game is silent. Its other Audio type, "normal" (samples with each frame),
+  is the default here (`HANDHELD_DEFAULTS`) and the option is hidden (`HIDDEN_OPTIONS`).
+- **Saves:** a cart's disk (1,024 bytes), given as battery memory: `<game>.srm`. Save states
+  and the resume point work: a state is the cart's 64 KB of memory and its disk, which is all
+  of a WASM-4 game but the notes sounding at that moment (the picture continues the same after
+  a load; the sound differs until the game's next note).
+- **Mouse carts** aren't playable yet: the core reads libretro's pointer, as a finger on the
+  bottom panel could be once the player passes touches to a core.
 - **RetroAchievements:** not yet ([retroachievements.md](retroachievements.md)).
 
 ## What every system shares
