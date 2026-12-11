@@ -1,0 +1,20 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# Watara Supervision; no BIOS needed.
+pkgname=libretro-potator
+pkgver=20260604
+pkgrel=1
+pkgdesc='Potator (Watara Supervision) libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/libretro/potator'
+license=(Unlicense)
+depends=(glibc)
+makedepends=(git)
+source=("potator::git+https://github.com/libretro/potator.git#commit=227c5f6f3ce74d32e9002ce24c1420288559a860")
+sha256sums=('SKIP')
+build() {
+    make -C "$srcdir/potator/platform/libretro" platform=unix CC='gcc -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/potator/platform/libretro/potator_libretro.so" "$pkgdir/usr/lib/libretro/potator_libretro.so"
+    install -Dm644 "$srcdir/potator/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

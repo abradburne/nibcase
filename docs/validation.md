@@ -20,6 +20,7 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | PSP | owned games (CSO, ISO) | 1x, copy_image hidden: Ridge Racer 2's race 12.1 ms, God of War's title 13.5, LocoRoco 3.9, Burnout 4.8 | long play, a game's placard |
 | Arcade | MAME's free sets (mamedev.org): Robby Roto, Gridlee, Teeter Torture and 5 more | the core 4.6-7.3 ms average, 11 at worst; no frame over 16.7 | Neo Geo and CPS (BIOS sets, owned games), the button layout, a placard |
 | Mega-CD, 32X, Pico (PicoDrive) | Sonic the Hedgehog and Stalactites through PicoDrive (the Mega Drive and Master System paths); no Mega-CD, 32X or Pico game yet | the core 5.5 ms on average on the DS+ (Sonic; BlastEm 9.7), 4.2 (Stalactites); no frame over 16.7 | a Mega-CD disc with its BIOS, a 32X and a Pico game, a placard through PicoDrive |
+| Virtual Boy, Pokémon Mini, Watara Supervision | free homebrew and test programs, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panels, the stick as the right D-pad, a real game, a placard (needs nibkit) |
 
 ## The first SNES release, 2026-10-20
 
@@ -535,3 +536,68 @@ it; 12.3, 12.4, 12.5 ms with it, every frame then on the panel's refresh (16.68 
 - **Not yet checked:** a Mega-CD disc (no BIOS here), a 32X game and a Pico game;
   RetroAchievements through PicoDrive (its description declares MD and GG, which were
   checked through BlastEm and Gearsystem, not PicoDrive).
+
+## Virtual Boy, Pokémon Mini and Watara Supervision (2026-12-11)
+
+Built and run in the aarch64 build machine only (an Apple silicon VM): **nothing here was run on
+the RG DS+**, and a frame's cost there says nothing about the Cortex-A55, so none is given as
+one. "Runs" below means it ran there.
+
+- **Cores**, each built pinned with `platform=unix` and `-mcpu=cortex-a55` from
+  `packaging/cores/`: Beetle VB 3d8052c (`mednafen_vb`, reports v1.31.0), PokeMini 132111b
+  (`pokemini`, v0.60), Potator 227c5f6 (`potator`, 1.0.5). None is in Arch Linux ARM's
+  repositories.
+- **Test programs** (free, fetched from their authors' pages or built here; none committed):
+  Virtual Boy, Capitán Sevilla 3D's public demo and the VUEngine Platformer Demo (VUEngine's
+  releases, MIT); Pokémon Mini, deathtrap (gameblabla) and pokemon-mini-controller-test 1.0.0
+  (gus33000, MIT); Supervision, cc65's `samples/supervision/hello.c` and an original pad test
+  (a block for each pad bit, a bar moving every frame, a tone while A is held), both built with
+  cc65's `-t supervision`. No Supervision homebrew game was found to download.
+- **`nibcase-test --describe`**: each description names its one system (`VB`, `POKEMINI`,
+  `SUPERVISION`), priority 100, no `[achievements]`. Beetle VB: 6 of its 8 options (VR and Right
+  analog to digital hidden). PokeMini: 12 of 13 (Controller Rumble Level hidden), Video Scale's
+  default 5x. Potator: its 4.
+- **`nibcase-test --bench ... --frames 1800 --state-check`**, all of which run:
+
+  | Game | Picture | `--state-check` |
+  |---|---|---|
+  | Capitán Sevilla 3D demo (VB) | 384 x 224, 50.27 Hz | video and audio continuation match |
+  | VUEngine Platformer Demo (VB) | 384 x 224 | the picture continues identically; the sound differs from the first sample (17,544 of 17,544 samples); Capitán Sevilla's at 900 frames differed by count alone (17,544 against 17,546, the common samples equal). The check stays strict and reports it: a resumed game's first moment of sound may differ, as PicoDrive's and BlastEm's does |
+  | deathtrap, controller test (Pokémon Mini) | 480 x 320 (Video Scale 5x), 60 Hz | video and audio continuation match |
+  | hello, pad test (Supervision) | 160 x 160, 60 Hz | video and audio continuation match |
+
+- **The Virtual Boy's picture:** with the core's defaults a frame is red only (green and blue 0
+  in every pixel). In a scene with depth (the Platformer Demo's first level, frame 1500) the
+  default frame equals the left half of the core's Side-by-side frame exactly and differs from
+  its right half: one eye's picture, flat. VR on or off, and Right analog to digital, change
+  nothing in nibcase (identical frames): hidden.
+- **The Virtual Boy's pad:** the core names the right D-pad on R2 (left), L2 (up), L3 (down) and
+  R3 (right); the player's log then reads `...; the stick is the right D-pad`. The stick's route
+  is unit-tested (`layout.rs`: each way, a diagonal, the dead zone, L2 and R2 silent); the bench
+  passes no stick, so **it has not been played**.
+- **The Pokémon Mini's picture:** Video Scale 5x gives 480 x 320 with no option passed, in the
+  description and at load (the option is read at load). On the build machine the Dot Matrix
+  filter at 5x costs about a tenth more a frame than no filter (p50 0.23 against 0.21 ms,
+  deathtrap), and 5x about a third more than 4x (0.23 against 0.17 ms): small against 16.7 ms
+  there, to be measured on the device.
+- **The Pokémon Mini's rumble:** the core asks for `RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE`
+  (call 23); nibcase logs `unsupported environment call 23` and the core `Rumble environment not
+  supported`. Not passed on.
+- **The Supervision's pad and sound:** with A and Right held the pad test fills the blocks of
+  bits 5 and 0 (the console's A and Right) and the sound's hash changes (the tone).
+- **The player, headless** (`SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy nibcase ...
+  --screenshot`): the top panel shows the Virtual Boy at 768 x 448, the Pokémon Mini at 960 x
+  640 and the Supervision at 640 x 640. Each quits with a resume state (`<game>.auto.state`);
+  a second run resumes (its third frame differs from a fresh start's, and for the Virtual Boy
+  equals where it was left); `--pause` draws the menu, with the Pokémon Mini's BIOS note; SIGTERM
+  while playing saves the resume state and exits 0. Beetle VB keeps `<game>.srm` (65,536 bytes);
+  PokeMini writes `<game>.eep` (8,192 bytes) in the game's saves folder itself.
+- **The packaged cores** (`libretro-beetle-vb`, `libretro-pokemini`, `libretro-potator`, built
+  with makepkg from `packaging/cores/`) give the same frames as the hand-built ones, from a
+  `.zip` holding the game too; a Supervision game named `.bin` in a `SUPERVISION` folder is
+  played by Potator.
+- **Memory for RetroAchievements:** asked of each core through libretro with a game loaded
+  (docs/retroachievements.md has the table).
+- **Not checked:** anything on the RG DS+ (cost, the panels, sound, the stick, Back and the
+  menu's buttons in hand); a commercial game of any of the three; the Pokémon Mini with the
+  console's own `bios.min`; RetroAchievements beyond the memory each core shows.

@@ -1,0 +1,20 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# Pokémon Mini; the BIOS is optional (the core carries the free FreeBIOS).
+pkgname=libretro-pokemini
+pkgver=20260731
+pkgrel=1
+pkgdesc='PokeMini (Pokémon Mini) libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/libretro/PokeMini'
+license=(GPL-3.0-or-later)
+depends=(glibc)
+makedepends=(git)
+source=("pokemini::git+https://github.com/libretro/PokeMini.git#commit=132111b76343559860532a1ccc094f93f1ed5650")
+sha256sums=('SKIP')
+build() {
+    make -C "$srcdir/pokemini" -f Makefile.libretro platform=unix CC='gcc -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/pokemini/pokemini_libretro.so" "$pkgdir/usr/lib/libretro/pokemini_libretro.so"
+    install -Dm644 "$srcdir/pokemini/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

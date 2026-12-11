@@ -31,11 +31,14 @@ game; disc systems never do.
 | PlayStation | `PS` | `.chd` `.cue` (+ tracks) `.pbp` `.m3u` | PCSX ReARMed | GPL-2.0 | `libretro-pcsx-rearmed-nibos`, pinned c881679 |
 | PSP | `PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP | GPL-2.0-or-later | `libretro-ppsspp-nibos`, release v1.20.4 |
 | Arcade | `ARCADE` | a set: `.zip` `.7z` | FinalBurn Neo | **Non-commercial** (FB Neo licence) | `libretro-fbneo`, pinned d15071a |
+| Virtual Boy | `VB` | `.vb` `.vboy` | Beetle VB | GPL-2.0 | `libretro-beetle-vb`, pinned 3d8052c |
+| Pokémon Mini | `POKEMINI` | `.min` | PokeMini | GPL-3.0 | `libretro-pokemini`, pinned 132111b |
+| Watara Supervision | `SUPERVISION` | `.sv` `.bin` | Potator | Public domain (Unlicense) | `libretro-potator`, pinned 227c5f6 |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-beetle-vb`, `nibcase-pokemini`, `nibcase-potator`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -44,11 +47,13 @@ contains a core.
 **Licences.** nibcase is MIT; each core keeps its own. **Snes9x, FinalBurn Neo and PicoDrive
 are non-commercial**: none may be part of any commercial distribution, and FinalBurn Neo's
 licence also forbids asking for donations for a project that uses its source. Every other core
-listed is free (GPL-2.0, GPL-3.0 or Zlib) and may be distributed with the usual obligations
-(the core's source for the GPL ones).
+listed is free (GPL-2.0, GPL-3.0 or Zlib; Potator is in the public domain, by the Unlicense)
+and may be distributed with the usual obligations (the core's source for the GPL ones).
 
 **`.chd` and `.cue`** belong to PC Engine CD, Mega-CD and PlayStation, and `.chd` and `.pbp` to
-the PSP too: the folder decides which. A Pico cart is a Mega Drive dump, known by its folder too.
+the PSP too: the folder decides which. A Pico cart is a Mega Drive dump, known by its folder too,
+and a Supervision cart named `.bin` is the Supervision's only in `SUPERVISION` (a `.bin`
+anywhere else is a Mega Drive cart).
 
 **PicoDrive** is the Mega Drive's default (its description's priority 90, BlastEm's 80): on the
 RG DS+ it takes about half BlastEm's time a frame (Sonic 5.5 ms against 9.7, BlastEm now and then
@@ -80,10 +85,11 @@ card (`/mnt/roms/BIOS` or the second card's); nibcase uses the card that has the
 | `scph7001.bin` | PlayStation | No | `1e68c231d0896b7eadcad1d7d8e76129` | |
 | `scph101.bin` | PlayStation | No | `6e3735ff4c7dc899ee98981385f6f3d0` | |
 | `PSXONPSP660.bin` | PlayStation | No | `c53ca5908936d412331790f4426c6c33` | |
+| `bios.min` | Pokémon Mini | No | `1e4fb124a3a886865acb574f388c803d` | Without it the core's own free BIOS (FreeBIOS) plays, and the menu says which file to add. |
 
 A system whose BIOS is required doesn't start without it, and says which file is missing and
 where it looked. Checksums are libretro's documentation's (the Handy, Beetle PCE Fast and PCSX
-ReARMed pages) and, for `disksys.rom`, the player's checked file.
+ReARMed and PokeMini pages) and, for `disksys.rom`, the player's checked file.
 
 ## Notes by system
 
@@ -201,6 +207,55 @@ different conversion of a unit is drawn whole, never cut wrongly.
 - **Hidden options** (`HIDDEN_OPTIONS`): networking (ad hoc play needs a server and addresses
   nibcase can't set up), the backend and cheats (RetroAchievements refuses a game with cheats on).
   41 of the core's 76 options are shown.
+
+### Virtual Boy
+
+- **Picture:** the console shows each eye its own red-on-black screen. The core's defaults give
+  one flat picture in the console's red: 3D mode Anaglyph with no Anaglyph preset draws the left
+  eye's screen alone in the Palette's colour (Black & Red). Checked against the core's
+  Side-by-side mode, whose left half it equals pixel for pixel where the eyes differ; so no
+  handheld default is set. 384 x 224, twice its size by whole steps (768 x 448), square pixels.
+  The other palettes (white, and others) and 3D modes (side by side, and others) stay core
+  options.
+- **The two panels could show the two eyes** (the core's Side-by-side mode is both, 768 x 224).
+  Not built: the panels are one above the other, not one an eye.
+- **Controls:** the pad has two D-pads, one under each thumb. The left is the DS+'s D-pad; A, B,
+  L, R, Select and Start are the DS+'s. The right D-pad is the DS+'s stick
+  (`crates/nibcase/src/layout.rs`, `STICKS`): the four face buttons can't be a second D-pad
+  without taking A and B off them, which nearly every game uses, while the few that use the
+  right D-pad use it as a second direction. So Stick as D-pad is off by default for the Virtual
+  Boy; turned on, the stick doubles the left D-pad as everywhere else and nothing is the right
+  one. The core itself puts the right D-pad on L2, R2, L3 and R3; the DS+ has no L3 or R3, so
+  with the stick taking it L2 and R2 press nothing rather than half a D-pad. X is the core's
+  Low-Battery Toggle (the console's low battery warning), as the core has it.
+- **Hidden options** (`HIDDEN_OPTIONS`): VR (video views nibcase doesn't offer) and Right analog
+  to digital (the DS+ has no right stick; nibcase makes the stick the right D-pad itself).
+- **Timing:** the console's 50.27 Hz, on a 60 Hz panel.
+
+### Pokémon Mini
+
+- **BIOS:** optional. Without `bios.min` the core's own free BIOS plays, with a note in the menu.
+- **Picture:** the core draws the 96 x 64 LCD enlarged itself, with the gaps between the LCD's
+  dots (LCD Filter: Dot Matrix, the core's default). Its Video Scale is 5x here
+  (`HANDHELD_DEFAULTS`; the core's own is 4x), 480 x 320, which whole steps double to 960 x 640:
+  ten panel pixels an LCD dot, the most that fits, where 4x would give 768 x 512. The LCD
+  Filter (Scanlines, None), LCD Mode, Palette, contrast and brightness stay core options. The
+  cost of the filter and the larger picture is small on the build machine; not yet measured on
+  the device ([validation](validation.md)).
+- **Controls:** the D-pad, A and B; R is the console's C, L shakes it (its shock sensor), Select
+  is its power button and X the core's Turbo A.
+- **Rumble:** the core asks for libretro's rumble interface, which nibcase doesn't offer yet, so
+  the DS+'s motor isn't driven and DSlot's Rumble setting has nothing to act on; the core's
+  Controller Rumble Level is hidden. The picture still shakes (Screen Shake Level).
+- **Saves:** the console's EEPROM, kept by the core itself as `<game>.eep` in the game's saves
+  folder (it gives no battery memory through libretro, so there is no `.srm`).
+- **Timing:** the core's 60Hz Mode (its default) runs the 72 Hz console at 60.
+
+### Watara Supervision
+
+The 160 x 160 LCD four times its size by whole steps (640 x 640), square pixels. The palette
+(Greyscale by default; Potator's and others') and LCD Ghosting (off by default) stay core
+options. A, B, Select and Start are the console's.
 
 ## What every system shares
 

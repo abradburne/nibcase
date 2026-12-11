@@ -18,6 +18,7 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | Master System, Neo Geo Pocket, WonderSwan, PC Engine | not yet | only homebrew to hand, which the service doesn't know: signed in, identified, the memory mapped, "does not recognise this dump" |
 | SG-1000, Disk System, PC Engine CD | not yet | no game with a set to hand |
 | Game & Watch | no | rcheevos 12.4 has no hash rule for `.mgw` units |
+| Virtual Boy, Pokémon Mini, Watara Supervision | not yet | no session can start: nib-cheevos doesn't name these consoles yet. rcheevos' side and each core's memory were checked ([below](#virtual-boy-pokémon-mini-and-watara-supervision)) |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
 DSlot description leaves it out. The memory and hashing are rcheevos' for every system, so the
@@ -108,3 +109,32 @@ service refused. A UMD is identified by rhash's rule, its `PARAM.SFO` and `EBOOT
 a CSO (nib-cheevos' CSO reader) or a DVD CHD (its CHD reader); a PSN download by its whole
 `EBOOT.PBP`. rcheevos' only rule for PPSSPP is that cheats be off: the option is hidden. The core
 has RetroAchievements of its own built in, unused: nibcase's session is the one signed in.
+
+## Virtual Boy, Pokémon Mini and Watara Supervision
+
+None earns yet, and none is in `System::achievements`. What was checked (2026-12-11, on the
+build machine; rcheevos 12.4 as nibkit vendors it):
+
+- **rcheevos knows all three**: `RC_CONSOLE_VIRTUAL_BOY` (28), `RC_CONSOLE_POKEMON_MINI` (24)
+  and `RC_CONSOLE_SUPERVISION` (63). Each game's hash is the MD5 of its whole file
+  (`rc_hash_whole_file`). `rc_libretro.c` rules out no core and no option of Beetle VB, PokeMini
+  or Potator.
+- **The cores show the memory rcheevos maps** (`consoleinfo.c`), asked through libretro with a
+  game loaded:
+
+  | Console | rcheevos' regions | What the core gives |
+  |---|---|---|
+  | Virtual Boy | $000000 system RAM 64 KiB (the console's $05000000), $010000 cartridge RAM 64 KiB ($06000000) | Beetle VB, memory ids: system RAM 65,536 bytes, save RAM 65,536 bytes; no memory map |
+  | Pokémon Mini | $0000 BIOS RAM 4 KiB, $1000 system RAM 4 KiB | PokeMini, memory ids: system RAM 8,192 bytes (no save RAM: the EEPROM isn't mapped); no memory map |
+  | Watara Supervision | $0000 system RAM 8 KiB, $2000 registers 8 KiB, $4000 video RAM 8 KiB | Potator, a memory map: $0000, $2000 and $4000, 8 KiB each, and the ROM at $8000; no memory ids |
+
+- **What is missing is in nibkit**: nib-cheevos' `hash::CONSOLES` names the consoles nibOS plays
+  by their folders, and has no `VB`, `POKEMINI` or `SUPERVISION`. nibcase asks it for the
+  console's id (`hash::console_id`) and gets none, so no session starts, and DSlot's shelf
+  doesn't look these games up. Three entries would do it: `VB` 28 (`vb`, `vboy`), `POKEMINI`
+  24 (`min`), `SUPERVISION` 63 (`sv`, `bin`). `NIBCASE_DEBUG=cheevos` therefore shows nothing
+  for these systems yet.
+- **Then, on the device**, one game with a set each, played to its placard with
+  `NIBCASE_DEBUG=cheevos` (which logs how `rc_libretro` mapped the regions above): the player's
+  own Virtual Boy game (Wario Land, say), Pokémon Mini game (Pokémon Party mini) and Supervision
+  game. The homebrew used for the other checks isn't known to the service.

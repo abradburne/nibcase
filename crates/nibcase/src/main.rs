@@ -1170,8 +1170,16 @@ fn player(
         let running = Instant::now();
         let mut samples = Vec::new();
         for _ in 0..factor {
-            let pad = input.buttons(prefs.enabled("stick"));
-            let pad = if watch { pad } else { buttons.apply(pad) };
+            let stick = prefs.enabled("stick");
+            let pad = input.buttons(stick);
+            let pad = if watch {
+                pad
+            } else if stick || input.guide {
+                buttons.apply(pad)
+            } else {
+                // The stick as the console's second D-pad, where it has one (a Virtual Boy's).
+                buttons.apply(pad) | buttons.stick(input.analog)
+            };
             samples.extend(core.run(
                 if watch { keys.frame(pad) } else { pad },
                 input.analog,

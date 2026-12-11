@@ -49,6 +49,11 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// (960 x 544) by whole steps with square pixels, as every cartridge's is; its stick is the PSP's.
 /// An arcade board's picture is the shape of its cabinet's 4:3 monitor (3:4 for an upright one),
 /// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps.
+/// The Virtual Boy's 384 x 224 (one eye's picture) is twice as large by whole steps, 768 x 448,
+/// with square pixels; its second D-pad is the stick, so Stick as D-pad is off as for the PSP.
+/// The Pokémon Mini's 96 x 64 LCD comes from the core five times as large with the LCD's dot
+/// gaps drawn (480 x 320: `HANDHELD_DEFAULTS`) and is doubled by whole steps to 960 x 640; the
+/// Supervision's 160 x 160 LCD is four times as large, 640 x 640. Both LCDs' pixels are square.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(
@@ -91,12 +96,13 @@ pub fn frontend(system: &str) -> Vec<Def> {
             default: Some(true.into()),
         },
         // A PSP has an analog stick of its own: the stick is that, and the D-pad the D-pad.
+        // A Virtual Boy has a second D-pad: the stick is that (layout.rs, `STICKS`).
         Def {
             key: "stick".into(),
             label: "Stick as D-pad".into(),
             kind: Kind::Toggle,
             levels: Levels::CONSOLE_AND_GAME,
-            default: Some((system != "PSP").into()),
+            default: Some((!matches!(system, "PSP" | "VB")).into()),
         },
     ];
     if system == "PS" {
@@ -339,5 +345,25 @@ mod tests {
             core_id(Path::new("/usr/lib/libretro/snes9x_libretro.so")),
             "nibcase-snes9x"
         );
+    }
+    /// The Virtual Boy's stick is its second D-pad and the PSP's its own, so neither doubles the
+    /// D-pad by default; the Pokémon Mini and Supervision are scaled by whole steps with square
+    /// pixels, as cartridges are.
+    #[test]
+    fn virtual_boy_pokemon_mini_and_supervision_defaults() {
+        let default = |system: &str, key: &str| {
+            frontend(system)
+                .into_iter()
+                .find(|d| d.key == key)
+                .and_then(|d| d.default)
+        };
+        assert_eq!(default("VB", "stick"), Some(false.into()));
+        for system in ["POKEMINI", "SUPERVISION", "SFC"] {
+            assert_eq!(default(system, "stick"), Some(true.into()), "{system}");
+        }
+        for system in ["VB", "POKEMINI", "SUPERVISION"] {
+            assert_eq!(default(system, "scale"), Some("integer".into()), "{system}");
+            assert_eq!(default(system, "aspect"), Some("square".into()), "{system}");
+        }
     }
 }

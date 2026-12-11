@@ -37,6 +37,25 @@ pub const TABLES: &[Table] = &[Table {
     required: &["A", "B", "C"],
 }];
 
+/// A console's second D-pad on the DS+'s stick: the system, and the names a core gives that
+/// D-pad's left, right, up and down. The Virtual Boy's pad has a D-pad under each thumb; the
+/// DS+ has one D-pad and one stick, and its four face buttons can't be the second D-pad without
+/// taking the pad's A and B off them. Beetle VB puts the right D-pad on L2, R2, L3 and R3, of
+/// which the DS+ has only the first two: with the stick as that D-pad (Stick as D-pad off, the
+/// Virtual Boy's default) those buttons press nothing, rather than half a D-pad.
+pub const STICKS: &[(&str, [&str; 4])] = &[(
+    "VB",
+    [
+        "Right D-Pad Left",
+        "Right D-Pad Right",
+        "Right D-Pad Up",
+        "Right D-Pad Down",
+    ],
+)];
+
+/// How far the stick is pushed before it presses a direction, as for Stick as D-pad (input.rs).
+const STICK_PRESSED: i16 = 12000;
+
 /// A RetroPad id's name on the DS+ (its printed button), for the log.
 fn ds_name(id: u32) -> &'static str {
     match id {
@@ -72,6 +91,9 @@ fn plain(name: &str) -> String {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Layout {
     routes: [u16; 16],
+    /// The core's buttons for the stick pushed left, right, up and down ([`STICKS`]); none
+    /// where the system has no second D-pad or the core doesn't name it.
+    stick: [u16; 4],
     /// What it is, for the log: the table's pad and each DS+ button's, or the core's own
     /// names.
     pub said: String,
@@ -92,6 +114,7 @@ impl Layout {
             .collect();
         Layout {
             routes,
+            stick: [0; 4],
             said: if names.is_empty() {
                 "the core's (it names none)".into()
             } else {
@@ -105,14 +128,26 @@ impl Layout {
     /// core's own.
     pub fn new(system: &str, descriptors: &[(u32, String)]) -> Layout {
         let mut layout = Layout::core(descriptors);
-        let Some(table) = TABLES.iter().find(|t| t.system == system) else {
-            return layout;
-        };
         let find = |name: &str| {
             descriptors
                 .iter()
                 .find(|(id, what)| *id < 16 && plain(what) == plain(name))
                 .map(|(id, _)| *id)
+        };
+        // A second D-pad the core names whole is the stick's; the buttons the core had it on
+        // press nothing.
+        if let Some((_, names)) = STICKS.iter().find(|(s, _)| *s == system) {
+            let ids: Vec<u32> = names.iter().filter_map(|n| find(n)).collect();
+            if ids.len() == names.len() {
+                for (way, id) in ids.iter().enumerate() {
+                    layout.stick[way] = 1 << id;
+                    layout.routes[*id as usize] = 0;
+                }
+                layout.said += "; the stick is the right D-pad";
+            }
+        }
+        let Some(table) = TABLES.iter().find(|t| t.system == system) else {
+            return layout;
         };
         if !table.required.iter().all(|n| find(n).is_some()) {
             layout.said = format!(
@@ -134,6 +169,20 @@ impl Layout {
         }
         layout.said = format!("{} pad: {}", table.label, said.join(" "));
         layout
+    }
+
+    /// The core's buttons for the DS+'s stick at `analog` (x, y; down and right positive), where
+    /// the stick is the console's second D-pad; none otherwise.
+    pub fn stick(&self, analog: [i16; 2]) -> u16 {
+        let mut out = 0;
+        for (axis, negative, positive) in [(0, 0, 1), (1, 2, 3)] {
+            if analog[axis] < -STICK_PRESSED {
+                out |= self.stick[negative];
+            } else if analog[axis] > STICK_PRESSED {
+                out |= self.stick[positive];
+            }
+        }
+        out
     }
 
     /// The core's buttons for the DS+'s `pad` (a RetroPad mask).
@@ -225,5 +274,56 @@ mod tests {
         assert_eq!(press(&nes, &[A, B, X]), 1 << A | 1 << B | 1 << X);
         assert_eq!(nes.said, "the core's: B=B A=A");
         assert_eq!(Layout::new("SFC", &[]).said, "the core's (it names none)");
+    }
+
+    /// Beetle VB's pad as the core describes it: the right D-pad on R2, L2, L3 and R3. The
+    /// stick is that D-pad; L2 and R2 press nothing; the rest goes through.
+    #[test]
+    fn a_virtual_boys_right_d_pad_is_the_stick() {
+        const L2: u32 = RETRO_DEVICE_ID_JOYPAD_L2;
+        const R2: u32 = RETRO_DEVICE_ID_JOYPAD_R2;
+        const L3: u32 = RETRO_DEVICE_ID_JOYPAD_L3;
+        const R3: u32 = RETRO_DEVICE_ID_JOYPAD_R3;
+        let core = described(&[
+            (UP, "Left D-Pad Up"),
+            (B, "B"),
+            (A, "A"),
+            (L, "L"),
+            (R, "R"),
+            (R2, "Right D-Pad Left"),
+            (L2, "Right D-Pad Up"),
+            (L3, "Right D-Pad Down"),
+            (R3, "Right D-Pad Right"),
+            (SELECT, "Select"),
+            (START, "Start"),
+        ]);
+        let layout = Layout::new("VB", &core);
+        assert_eq!(layout.stick([0, 0]), 0);
+        assert_eq!(layout.stick([-20000, 0]), 1 << R2, "left");
+        assert_eq!(layout.stick([20000, 0]), 1 << R3, "right");
+        assert_eq!(layout.stick([0, -20000]), 1 << L2, "up");
+        assert_eq!(layout.stick([0, 20000]), 1 << L3, "down");
+        assert_eq!(
+            layout.stick([20000, -20000]),
+            1 << R3 | 1 << L2,
+            "a diagonal"
+        );
+        assert_eq!(layout.stick([9000, -9000]), 0, "not pushed far enough");
+        assert_eq!(
+            press(&layout, &[L2, R2]),
+            0,
+            "no half D-pad on the triggers"
+        );
+        assert_eq!(
+            press(&layout, &[UP, A, B, L, R, SELECT, START]),
+            1 << UP | 1 << A | 1 << B | 1 << L | 1 << R | 1 << SELECT | 1 << START
+        );
+        assert!(layout.said.ends_with("; the stick is the right D-pad"));
+        // A core that doesn't name the whole D-pad, and a system without one, keep the stick
+        // out of it.
+        let half = Layout::new("VB", &described(&[(R2, "Right D-Pad Left"), (A, "A")]));
+        assert_eq!(half.stick([-20000, 20000]), 0);
+        assert_eq!(press(&half, &[R2]), 1 << R2);
+        assert_eq!(Layout::new("MD", &core).stick([-20000, 20000]), 0);
     }
 }

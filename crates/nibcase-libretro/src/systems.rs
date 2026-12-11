@@ -45,6 +45,16 @@ pub enum System {
     /// Sega's Pico, the children's console: its carts are Mega Drive dumps (`.md`), so known by
     /// their folder, `PICO`.
     Pico,
+    /// Nintendo's Virtual Boy: `.vb` or `.vboy` carts. Its folder is `VB`. Two red-on-black
+    /// screens, one an eye: the core's left eye is shown, flat. Its pad has two D-pads: the
+    /// second is the DS+'s stick (`layout::STICKS` in the player).
+    VirtualBoy,
+    /// Nintendo's Pokémon Mini: `.min` carts. Its folder is `POKEMINI`. The BIOS is the player's
+    /// own and optional (`bios.min`; the core has a free replacement).
+    PokemonMini,
+    /// Watara's Supervision: `.sv` carts, and `.bin` in its folder, `SUPERVISION` (a bare `.bin`
+    /// is a Mega Drive cart).
+    Supervision,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -117,6 +127,18 @@ pub const CORES: &[CoreSpec] = &[
             System::Sg1000,
         ],
     },
+    CoreSpec {
+        name: "mednafen_vb",
+        systems: &[System::VirtualBoy],
+    },
+    CoreSpec {
+        name: "pokemini",
+        systems: &[System::PokemonMini],
+    },
+    CoreSpec {
+        name: "potator",
+        systems: &[System::Supervision],
+    },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
 /// and so does the player without `--core` ([`System::default_core`]). 100; PicoDrive 90, below
@@ -132,39 +154,56 @@ pub fn priority(core: &str) -> i64 {
 }
 /// Core options whose default on the RG DS+ isn't the core's own, by core: (key, value). Each is
 /// measured on the device (docs/validation.md); a value the core doesn't offer is ignored.
-pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[(
-    "ppsspp",
-    &[
-        // nibcase's context is OpenGL ES; there is no Vulkan to try first.
-        ("ppsspp_backend", "opengl"),
-        // The 32 MB PSP-1000, which every UMD game runs on: a state is half the size (the
-        // core's states hold the PSP's memory whole; over 64 MiB they aren't kept).
-        ("ppsspp_psp_model", "psp_1000"),
-    ],
-)];
+pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "ppsspp",
+        &[
+            // nibcase's context is OpenGL ES; there is no Vulkan to try first.
+            ("ppsspp_backend", "opengl"),
+            // The 32 MB PSP-1000, which every UMD game runs on: a state is half the size (the
+            // core's states hold the PSP's memory whole; over 64 MiB they aren't kept).
+            ("ppsspp_psp_model", "psp_1000"),
+        ],
+    ),
+    (
+        "pokemini",
+        // The core draws its 96 x 64 LCD enlarged itself, with the gaps between the LCD's dots
+        // (its LCD Filter, Dot Matrix): at its own 4x, 384 x 256, the panel takes it twice
+        // (768 x 512); at 5x, 480 x 320, twice is 960 x 640, ten panel pixels an LCD dot, the
+        // most that fits. Not yet measured on the device (docs/validation.md).
+        &[("pokemini_video_scale", "5x")],
+    ),
+];
 
 /// Core options never shown, in the player's menu or DSlot's, by core: keys, or the start of
 /// keys ending in `*`. PPSSPP's networking (a MAC address and a server's address digit by digit,
 /// for ad hoc play nibcase has no way to set up), its backend (nibcase's context is OpenGL ES
-/// only) and its cheats (RetroAchievements refuses a game played with them).
-pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[(
-    "ppsspp",
-    &[
-        "ppsspp_backend",
-        "ppsspp_cheats",
-        "ppsspp_change_mac_address*",
-        "ppsspp_pro_ad_hoc_server_address*",
-        "ppsspp_change_pro_ad_hoc_server_address",
-        "ppsspp_enable_builtin_pro_ad_hoc_server",
-        "ppsspp_enable_wlan",
-        "ppsspp_wlan_channel",
-        "ppsspp_enable_upnp",
-        "ppsspp_upnp_use_original_port",
-        "ppsspp_port_offset",
-        "ppsspp_forced_first_connect",
-        "ppsspp_minimum_timeout",
-    ],
-)];
+/// only) and its cheats (RetroAchievements refuses a game played with them). Beetle VB's VR
+/// (video views nibcase doesn't offer the core) and its right analog stick as the second D-pad
+/// (the DS+ has one stick, which nibcase makes that D-pad itself). PokeMini's controller rumble
+/// level (nibcase doesn't offer a core libretro's rumble interface).
+pub const HIDDEN_OPTIONS: &[(&str, &[&str])] = &[
+    (
+        "ppsspp",
+        &[
+            "ppsspp_backend",
+            "ppsspp_cheats",
+            "ppsspp_change_mac_address*",
+            "ppsspp_pro_ad_hoc_server_address*",
+            "ppsspp_change_pro_ad_hoc_server_address",
+            "ppsspp_enable_builtin_pro_ad_hoc_server",
+            "ppsspp_enable_wlan",
+            "ppsspp_wlan_channel",
+            "ppsspp_enable_upnp",
+            "ppsspp_upnp_use_original_port",
+            "ppsspp_port_offset",
+            "ppsspp_forced_first_connect",
+            "ppsspp_minimum_timeout",
+        ],
+    ),
+    ("mednafen_vb", &["vb_vr", "vb_right_analog_to_digital"]),
+    ("pokemini", &["pokemini_rumble_lv"]),
+];
 
 /// Whether a core's option is never shown ([`HIDDEN_OPTIONS`]).
 pub fn hidden_option(core: &str, key: &str) -> bool {
@@ -229,7 +268,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 22] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -249,6 +288,9 @@ impl System {
         Self::MegaCd,
         Self::Sega32x,
         Self::Pico,
+        Self::VirtualBoy,
+        Self::PokemonMini,
+        Self::Supervision,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -275,6 +317,9 @@ impl System {
             Self::MegaCd => "SEGACD",
             Self::Sega32x => "32X",
             Self::Pico => "PICO",
+            Self::VirtualBoy => "VB",
+            Self::PokemonMini => "POKEMINI",
+            Self::Supervision => "SUPERVISION",
         }
     }
     pub fn label(self) -> &'static str {
@@ -298,6 +343,9 @@ impl System {
             Self::MegaCd => "Mega-CD",
             Self::Sega32x => "32X",
             Self::Pico => "Pico",
+            Self::VirtualBoy => "Virtual Boy",
+            Self::PokemonMini => "Pokémon Mini",
+            Self::Supervision => "Supervision",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -327,6 +375,10 @@ impl System {
             Self::Sega32x => &["32x"],
             // A Pico cart is a Mega Drive dump: its folder decides.
             Self::Pico => &["md", "bin"],
+            Self::VirtualBoy => &["vb", "vboy"],
+            Self::PokemonMini => &["min"],
+            // A .bin is a Mega Drive cart elsewhere: its folder decides.
+            Self::Supervision => &["sv", "bin"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -346,7 +398,8 @@ impl System {
         self == Self::WonderSwan
     }
     /// BIOS files it plays better with but doesn't need (the core has its own), any one of them
-    /// in `BIOS/`: the PlayStation's, as libretro's PCSX ReARMed page lists them.
+    /// in `BIOS/`: the PlayStation's, as libretro's PCSX ReARMed page lists them, and the
+    /// Pokémon Mini's, as its PokeMini page does.
     pub fn optional_bios(self) -> &'static [&'static str] {
         match self {
             Self::PlayStation => &[
@@ -356,6 +409,7 @@ impl System {
                 "scph101.bin",
                 "PSXONPSP660.bin",
             ],
+            Self::PokemonMini => &["bios.min"],
             _ => &[],
         }
     }
@@ -667,6 +721,69 @@ mod tests {
         assert_eq!(System::Psp.default_core(), "ppsspp");
         assert!(System::Psp.discs() && !System::Psp.takes(Path::new("Game.zip")));
         assert!(!System::Nes.takes(Path::new("music.nsf")));
+    }
+    #[test]
+    fn virtual_boy_pokemon_mini_and_supervision() {
+        for (system, core, names) in [
+            (
+                System::VirtualBoy,
+                "mednafen_vb",
+                vec![
+                    "Coast.vb",
+                    "Coast.VBOY",
+                    "Coast.vb.zip",
+                    "/Roms/VB/Coast.zip",
+                ],
+            ),
+            (
+                System::PokemonMini,
+                "pokemini",
+                vec!["Coast.min", "Coast.min.zip", "/Roms/POKEMINI/Coast.zip"],
+            ),
+            (
+                System::Supervision,
+                "potator",
+                vec![
+                    "Coast.sv",
+                    "Coast.sv.zip",
+                    "/Roms/SUPERVISION/Coast.bin",
+                    "/Roms/SUPERVISION/Coast.zip",
+                ],
+            ),
+        ] {
+            assert_eq!(System::from_id(system.id()), Some(system));
+            for name in names {
+                assert_eq!(System::from_rom(Path::new(name)), Some(system), "{name}");
+                assert!(system.takes(Path::new(name)), "{name}");
+            }
+            assert_eq!(system.default_core(), core);
+            let library = format!("/usr/lib/libretro/{core}_libretro.so");
+            assert_eq!(System::from_core(Path::new(&library)), Some(system));
+            assert!(!system.discs() && system.bios().is_none());
+            // Declared once a game was played to its set's placard (docs/retroachievements.md).
+            assert!(!system.achievements());
+        }
+        // Outside its folder a .bin stays a Mega Drive cart.
+        assert_eq!(
+            System::from_rom(Path::new("Coast.bin")),
+            Some(System::MegaDrive)
+        );
+        // The Pokémon Mini's BIOS is the player's choice: the core has a free one.
+        assert_eq!(System::PokemonMini.optional_bios(), ["bios.min"]);
+        assert!(System::VirtualBoy.optional_bios().is_empty());
+        // Ten panel pixels an LCD dot; options nibcase can't serve aren't shown.
+        assert_eq!(
+            handheld_default("pokemini", "pokemini_video_scale"),
+            Some("5x")
+        );
+        assert_eq!(handheld_default("pokemini", "pokemini_lcdfilter"), None);
+        assert!(hidden_option("mednafen_vb", "vb_vr"));
+        assert!(hidden_option("mednafen_vb", "vb_right_analog_to_digital"));
+        assert!(!hidden_option("mednafen_vb", "vb_3dmode"));
+        assert!(!hidden_option("mednafen_vb", "vb_color_mode"));
+        assert!(hidden_option("pokemini", "pokemini_rumble_lv"));
+        assert!(!hidden_option("pokemini", "pokemini_screen_shake_lv"));
+        assert!(!hidden_option("potator", "potator_palette"));
     }
     #[test]
     fn arcade_sets_by_their_folder() {

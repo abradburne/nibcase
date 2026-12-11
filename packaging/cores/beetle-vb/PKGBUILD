@@ -1,0 +1,20 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# Virtual Boy; no BIOS needed.
+pkgname=libretro-beetle-vb
+pkgver=20261203
+pkgrel=1
+pkgdesc='Beetle VB (Virtual Boy) libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/libretro/beetle-vb-libretro'
+license=(GPL-2.0-or-later)
+depends=(gcc-libs)
+makedepends=(git)
+source=("vb::git+https://github.com/libretro/beetle-vb-libretro.git#commit=3d8052cfee21bf3987545edc684c37f150155d4f")
+sha256sums=('SKIP')
+build() {
+    make -C "$srcdir/vb" platform=unix CC='gcc -mcpu=cortex-a55' CXX='g++ -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/vb/mednafen_vb_libretro.so" "$pkgdir/usr/lib/libretro/mednafen_vb_libretro.so"
+    install -Dm644 "$srcdir/vb/COPYING" "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

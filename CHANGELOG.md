@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Virtual Boy, Pokémon Mini and Watara Supervision**, through Beetle VB (`nibcase-beetle-vb`,
+  GPL-2.0), PokeMini (`nibcase-pokemini`, GPL-3.0) and Potator (`nibcase-potator`, public
+  domain), each core built pinned (`packaging/cores/`). `Roms/VB` (`.vb`, `.vboy`),
+  `Roms/POKEMINI` (`.min`) and `Roms/SUPERVISION` (`.sv`, and `.bin` there).
+  - The Virtual Boy's picture is the console's red on black, one eye's, flat (the core's own
+    defaults), twice its size. Its second D-pad is the stick: Stick as D-pad is off by default
+    for it, and the buttons the core had that D-pad on (L2, R2) press nothing.
+  - The Pokémon Mini's LCD is ten times its size with its dot gaps drawn (the core's Video Scale
+    5x by default here, doubled). `bios.min` is optional; without it the core's free BIOS
+    plays and the menu says so. The console's rumble isn't passed to the DS+'s motor yet.
+  - The Supervision's LCD is four times its size.
+  - Not yet measured on the RG DS+, and no RetroAchievements yet: nibkit's nib-cheevos doesn't
+    name the three consoles (docs/retroachievements.md).
+
 ## 0.3.2
 
 - Cargo.lock names the workspace's crates at its version: 0.3.1's still had nibcase-libretro and
