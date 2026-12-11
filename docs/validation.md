@@ -576,6 +576,9 @@ runs; nothing here says it is fast enough on the Cortex-A55.
   960x720 (`size=960x720`). A value this build doesn't have (RSP parallel, RDP angrylion) is
   refused by `nibcase-test`. With an earlier build of the same commit, the Threaded Renderer
   ran 90 frames and then crashed (SIGSEGV): the option is hidden.
+- **Byte orders and zip:** HelloWorldCPU as `.z64`, byte-swapped as `.v64` (`37 80 40 12`),
+  word-reversed as `.n64` (`40 12 37 80`) and the `.z64` in a `.zip`, 600 frames each on
+  llvmpipe: all four `video=b1c5471c45bfc325`.
 - **Input:** the core reads joypad buttons 0 to 15 one by one and the left stick (and the right,
   which nibcase answers as centred). In the Input test program held D-pad directions move its
   dot.
@@ -591,9 +594,8 @@ runs; nothing here says it is fast enough on the Cortex-A55.
   interface (28), rumble (23) and one of its own (8388611); it goes on without each.
 - **Not checked:** anything on Panfrost (speed, GLideN64's shaders, the cube's colours); a
   commercial game (none may be fetched; the test programs are tiny); a libdragon program; a
-  game that saves (EEPROM, SRAM, flash, memory pak) across a restart; a `.v64` or `.n64` dump
-  and a zip through the core (the three names are recognised; the test dumps are `.z64` order
-  under the name `.N64`); sound (the test programs are silent: every audio hash is the empty
+  game that saves (EEPROM, SRAM, flash, memory pak) across a restart; the stick's deflection
+  (only the D-pad was pressed); the package hook's `--sync` on a real install; sound (the test programs are silent: every audio hash is the empty
   one); RetroAchievements (see [RetroAchievements](retroachievements.md)).
 - **For the device, in this order:** install both packages; run the cube in the player and look
   at it; then time owned games in the player with `NIBCASE_DEBUG=frames` (a `--bench` reads
