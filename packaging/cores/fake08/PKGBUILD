@@ -1,0 +1,38 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# FAKE-08, a free reimplementation of the PICO-8 fantasy console (not Lexaloffle's PICO-8, which
+# is commercial and isn't used). Two small patches, for a frontend that keeps the game's log and
+# its place itself:
+#   0001  cartdata and settings are written with fopen, not by reopening stderr over the file,
+#         which closed the frontend's stderr for good the first time a game saved.
+#   0002  no save states: a state held the PICO-8's memory but not the game's Lua state, so it
+#         could not put a game back where it was. Games keep their own saves (cartdata).
+pkgname=libretro-fake08
+pkgver=20260613
+pkgrel=1
+pkgdesc='FAKE-08 (PICO-8 carts) libretro core for nibOS'
+arch=(aarch64)
+url='https://github.com/jtothebell/fake-08'
+license=(MIT)
+depends=(gcc-libs)
+makedepends=(git)
+source=("fake08::git+https://github.com/jtothebell/fake-08.git#commit=814991a2571ad3970e386cef48f3b148aa1c27b9"
+        0001-cartdata-keep-stderr.patch
+        0002-libretro-no-save-states.patch)
+sha256sums=('SKIP'
+            '0963b9e73ef0711131c5bd02870d6d0b5d292091b3d7791cbe4ad526271b9859'
+            '31754b487662108a190fd4d0a3654891284b44aa0612adc9ae4e4722956f8d4a')
+prepare() {
+    cd "$srcdir/fake08"
+    # z8lua, the PICO-8 dialect of Lua (MIT), at the commit FAKE-08 records.
+    git submodule update --init --depth 1 -- libs/z8lua
+    patch -Np1 -i "$srcdir/0001-cartdata-keep-stderr.patch"
+    patch -Np1 -i "$srcdir/0002-libretro-no-save-states.patch"
+}
+build() {
+    # The Makefile compiles everything with $(CXX).
+    make -C "$srcdir/fake08/platform/libretro" platform=unix CXX='g++ -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/fake08/platform/libretro/fake08_libretro.so" "$pkgdir/usr/lib/libretro/fake08_libretro.so"
+    install -Dm644 "$srcdir/fake08/LICENSE.MD" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.MD"
+}

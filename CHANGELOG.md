@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **PICO-8 carts**, through FAKE-08 (`nibcase-fake08`, MIT), a free reimplementation of the
+  fantasy console, built pinned with two patches (`packaging/cores/fake08/`). `Roms/PICO8`:
+  `.p8.png` (the cartridge's picture) and `.p8`, zipped or not. A `.p8.png` is known by both
+  extensions together, and a cart's name, its saves folder's, is without them
+  (`Saves/PICO8/Celeste/` for `Celeste.p8.png`).
+  - 128 x 128, six times its size (768 x 768). B is PICO-8's O and A its X; Start is the cart's
+    own pause menu.
+  - A game's own saves (`cartdata`) are kept in its saves folder. No save states and no resume
+    point: the core's didn't hold a game's Lua state, so the package turns them off.
+  - Seven of eight free carts tried play; one stops on a Lua error (docs/validation.md). Retro8,
+    the other core tried, played two of them properly and is not offered.
+  - Not yet run on the RG DS+. PICO-8 is not a RetroAchievements console.
+
 ## 0.3.2
 
 - Cargo.lock names the workspace's crates at its version: 0.3.1's still had nibcase-libretro and

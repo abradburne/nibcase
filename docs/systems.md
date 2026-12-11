@@ -30,12 +30,13 @@ game; disc systems never do.
 | Game & Watch | `GW` | `.mgw` | gw-libretro | Zlib | `libretro-gw`, pinned 91d599b |
 | PlayStation | `PS` | `.chd` `.cue` (+ tracks) `.pbp` `.m3u` | PCSX ReARMed | GPL-2.0 | `libretro-pcsx-rearmed-nibos`, pinned c881679 |
 | PSP | `PSP` | `.iso` `.cso` `.chd` `.pbp` | PPSSPP | GPL-2.0-or-later | `libretro-ppsspp-nibos`, release v1.20.4 |
+| PICO-8 | `PICO8` | `.p8.png` `.p8` | FAKE-08 | MIT | `libretro-fake08`, pinned 814991a, two patches |
 | Arcade | `ARCADE` | a set: `.zip` `.7z` | FinalBurn Neo | **Non-commercial** (FB Neo licence) | `libretro-fbneo`, pinned d15071a |
 
 Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-nestopia`, `nibcase-blastem`, `nibcase-gearsystem`, `nibcase-handy`, `nibcase-gw`,
 `nibcase-beetle-pce-fast`, `nibcase-beetle-ngp`, `nibcase-beetle-wswan`,
-`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-fake08`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -44,11 +45,13 @@ contains a core.
 **Licences.** nibcase is MIT; each core keeps its own. **Snes9x, FinalBurn Neo and PicoDrive
 are non-commercial**: none may be part of any commercial distribution, and FinalBurn Neo's
 licence also forbids asking for donations for a project that uses its source. Every other core
-listed is free (GPL-2.0, GPL-3.0 or Zlib) and may be distributed with the usual obligations
+listed is free (GPL-2.0, GPL-3.0, MIT or Zlib) and may be distributed with the usual obligations
 (the core's source for the GPL ones).
 
 **`.chd` and `.cue`** belong to PC Engine CD, Mega-CD and PlayStation, and `.chd` and `.pbp` to
 the PSP too: the folder decides which. A Pico cart is a Mega Drive dump, known by its folder too.
+A PICO-8 picture cart has two extensions, `.p8.png`, and is known by both together: no other
+`.png` is a game.
 
 **PicoDrive** is the Mega Drive's default (its description's priority 90, BlastEm's 80): on the
 RG DS+ it takes about half BlastEm's time a frame (Sonic 5.5 ms against 9.7, BlastEm now and then
@@ -201,6 +204,42 @@ different conversion of a unit is drawn whole, never cut wrongly.
 - **Hidden options** (`HIDDEN_OPTIONS`): networking (ad hoc play needs a server and addresses
   nibcase can't set up), the backend and cheats (RetroAchievements refuses a game with cheats on).
   41 of the core's 76 options are shown.
+
+### PICO-8
+
+A fantasy console: there is no machine and no BIOS. Its carts are played by FAKE-08, a free
+reimplementation; Lexaloffle's PICO-8 is commercial software, and nothing of it is used or
+distributed.
+
+- **Carts:** `.p8.png`, a 160 x 205 picture of the cartridge with the game in the low bits of
+  its pixels, and `.p8`, the same as text; either may be zipped. A cart's name is without
+  `.p8.png` or `.p8` (`systems::game_name`): `Celeste.p8.png` saves in `Saves/PICO8/Celeste/`,
+  the folder DSlot names too. A `.p8` whose code is `#include`d from other files is a project's
+  source and shows a black screen: export the cart from PICO-8 first.
+- **Picture:** 128 x 128, six times its size by whole steps (768 x 768, the top panel's
+  height), square pixels: the defaults. The core's Crop options (for carts that leave a border)
+  and its Video Scale stay core options; nibcase scales, so Video Scale 1x is right.
+- **Controls:** the D-pad; B (the lower face button) is PICO-8's O and A (the right one) its X,
+  where a pad plugged into PICO-8 has them, so no table in `layout.rs`. Start is the cart's
+  pause menu (FAKE-08's: Continue, Reset cart and a cart's own entries). Its Exit to menu leads
+  to FAKE-08's cart browser, which is empty here: Menu and Quit leave the game.
+- **Saves:** a game's own (`cartdata`), which the core writes into the game's saves folder as
+  `cdata/<the cart's id>.p8d.txt`. **No save states and no resume point.** FAKE-08's states
+  held PICO-8's memory but not the game's Lua state (its `eris` persistence has been switched
+  off upstream since January 2024), so a loaded state was the old screen over a game that had
+  moved on; with persistence switched back on, loading sometimes aborted the process. The
+  package turns states off (`0002-libretro-no-save-states.patch`: the core reports a state
+  size of 0), so the menu offers none and a game starts afresh, as on PICO-8.
+- **The other patch** (`0001-cartdata-keep-stderr.patch`): the core wrote its cartdata by
+  reopening the process's `stderr` onto the file, which closed nibcase's log for good at the
+  first save.
+- **Compatibility** is FAKE-08's: most carts, not all ([validation](validation.md)). Retro8
+  (GPL-3.0) was built and tried beside it: two of eight carts played properly, with no save
+  states either, so it isn't registered.
+- **Mouse carts** aren't playable yet. For a cart that turns the mouse on, the core reads
+  libretro's pointer where the frontend says it has one; nibcase's player doesn't pass the
+  touch panel to cores (only `nibcase-test` taps), so such a cart sees no mouse. The bottom
+  panel as that pointer is what it would take. There is no keyboard.
 
 ## What every system shares
 

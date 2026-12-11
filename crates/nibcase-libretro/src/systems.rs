@@ -45,6 +45,10 @@ pub enum System {
     /// Sega's Pico, the children's console: its carts are Mega Drive dumps (`.md`), so known by
     /// their folder, `PICO`.
     Pico,
+    /// PICO-8 carts, played by a reimplementation (FAKE-08; Lexaloffle's own PICO-8 is not
+    /// used): `.p8` text carts and `.p8.png` carts, a PNG picture of the cartridge with the
+    /// game hidden in its pixels ([`is_p8_png`]). Its folder is `PICO8`; `PICO` is Sega's.
+    Pico8,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -116,6 +120,12 @@ pub const CORES: &[CoreSpec] = &[
             System::GameGear,
             System::Sg1000,
         ],
+    },
+    // PICO-8, by FAKE-08. retro8, the other reimplementation with a libretro core, ran two of
+    // the eight carts tried as they should be and isn't registered (docs/validation.md).
+    CoreSpec {
+        name: "fake08",
+        systems: &[System::Pico8],
     },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
@@ -229,7 +239,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -249,6 +259,7 @@ impl System {
         Self::MegaCd,
         Self::Sega32x,
         Self::Pico,
+        Self::Pico8,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -275,6 +286,7 @@ impl System {
             Self::MegaCd => "SEGACD",
             Self::Sega32x => "32X",
             Self::Pico => "PICO",
+            Self::Pico8 => "PICO8",
         }
     }
     pub fn label(self) -> &'static str {
@@ -298,6 +310,7 @@ impl System {
             Self::MegaCd => "Mega-CD",
             Self::Sega32x => "32X",
             Self::Pico => "Pico",
+            Self::Pico8 => "PICO-8",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -327,6 +340,9 @@ impl System {
             Self::Sega32x => &["32x"],
             // A Pico cart is a Mega Drive dump: its folder decides.
             Self::Pico => &["md", "bin"],
+            // And `.p8.png`, which only its two extensions together name ([`is_p8_png`]): a
+            // `.png` alone is a picture.
+            Self::Pico8 => &["p8"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -414,6 +430,9 @@ impl System {
         }
     }
     pub fn takes(self, path: &Path) -> bool {
+        if is_p8_png(path) {
+            return self == Self::Pico8;
+        }
         path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
             // Discs aren't played from inside a zip.
             (e.eq_ignore_ascii_case("zip") && !self.discs())
@@ -438,6 +457,9 @@ impl System {
         } else {
             path.to_owned()
         };
+        if is_p8_png(&inner) {
+            return Some(Self::Pico8);
+        }
         let ext = inner.extension()?.to_str()?;
         Self::ALL
             .into_iter()
@@ -458,6 +480,45 @@ impl System {
             .map_or(&[], |c| c.systems)
     }
 }
+/// Whether `path` is a PICO-8 cart saved as a picture, `<name>.p8.png`: the cartridge's label as
+/// a PNG, with the game in the low bits of its pixels. Its extension alone says `png`, so both
+/// are asked for; any case.
+pub fn is_p8_png(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.len() > 7 && n.to_ascii_lowercase().ends_with(".p8.png"))
+}
+
+/// A game's name, as its saves folder, settings and DSlot know it: its file's without the
+/// extension; without the game's own extension under a zip's (`Moon Bay.sfc.zip` is `Moon Bay`);
+/// and without both of a PICO-8 picture cart's (`Moon Bay.p8.png` is `Moon Bay`, as
+/// `Moon Bay.p8` is).
+pub fn game_name(path: &Path) -> String {
+    let mut name = path
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let zipped = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("zip"));
+    if is_p8_png(path) {
+        name.truncate(name.len() - ".p8".len());
+    } else if zipped {
+        if is_p8_png(Path::new(&name)) {
+            name.truncate(name.len() - ".p8.png".len());
+        } else if let Some((base, ext)) = name.rsplit_once('.') {
+            if System::ALL
+                .into_iter()
+                .any(|s| s.extensions().iter().any(|e| ext.eq_ignore_ascii_case(e)))
+            {
+                name = base.to_owned();
+            }
+        }
+    }
+    name
+}
+
 /// Core option defaults a game's own bytes call for, as (key, value), below anything the player
 /// set. A WonderSwan game says in its footer whether it is played holding the console upright:
 /// bit 0 of the byte 4 from the end (WSdev wiki, "ROM header"). Upright games are shown upright,
@@ -618,6 +679,46 @@ mod tests {
             .map(System::id)
             .collect();
         assert_eq!(earning, ["SFC", "FC", "MD", "GG", "LYNX", "PS", "PSP"]);
+    }
+    /// A PICO-8 cart is a `.p8`, or a picture named `.p8.png`: a `.png` alone is never a game.
+    #[test]
+    fn pico8_carts_and_their_names() {
+        for name in [
+            "Coast.p8",
+            "Coast.P8",
+            "Coast.p8.png",
+            "Coast.P8.PNG",
+            "Coast.p8.zip",
+            "Coast.p8.png.zip",
+            "/Roms/PICO8/Coast.p8.png",
+            "/Roms/PICO8/Coast.zip",
+        ] {
+            assert_eq!(
+                System::from_rom(Path::new(name)),
+                Some(System::Pico8),
+                "{name}"
+            );
+            assert!(System::Pico8.takes(Path::new(name)), "{name}");
+            assert_eq!(game_name(Path::new(name)), "Coast", "{name}");
+        }
+        assert_eq!(System::from_id("PICO8"), Some(System::Pico8));
+        // Sega's Pico keeps its folder, and a picture is no game anywhere.
+        assert_eq!(System::from_id("PICO"), Some(System::Pico));
+        assert_eq!(System::from_rom(Path::new("Coast.png")), None);
+        assert_eq!(System::from_rom(Path::new(".p8.png")), None);
+        for picture in ["Coast.png", "/Roms/PICO8/Imgs/Coast.png", ".p8.png"] {
+            assert!(!System::Pico8.takes(Path::new(picture)), "{picture}");
+        }
+        assert!(!System::Nes.takes(Path::new("Coast.p8.png")));
+        assert_eq!(game_name(Path::new("Coast.v2.p8.png")), "Coast.v2");
+        assert_eq!(game_name(Path::new("Moon Bay.sfc.zip")), "Moon Bay");
+        assert_eq!(game_name(Path::new("Moon Bay.zip")), "Moon Bay");
+        assert_eq!(System::Pico8.default_core(), "fake08");
+        assert_eq!(
+            System::of_core(Path::new("fake08_libretro.so")),
+            [System::Pico8]
+        );
+        assert!(!System::Pico8.achievements() && System::Pico8.bios().is_none());
     }
     #[test]
     fn a_cores_environment_is_added_to() {

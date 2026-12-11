@@ -1,0 +1,33 @@
+diff --git a/platform/libretro/libretro.cpp b/platform/libretro/libretro.cpp
+index 589d4f2..09fa121 100644
+--- a/platform/libretro/libretro.cpp
++++ b/platform/libretro/libretro.cpp
+@@ -516,6 +516,12 @@ char luaStateBuffer[LUASTATEBUFFSIZE];
+ 
+ EXPORT size_t retro_serialize_size()
+ {
++    // nibOS: no save states. A state made here holds the PICO-8's memory but not the game's
++    // Lua state (eris.init_persist_all is never called), so loading one leaves a game that
++    // is neither where it was saved nor freshly started; with the Lua state persisted,
++    // restoring it corrupted the heap for some carts. A frontend that sees size 0 keeps no
++    // states; games keep their own saves through cartdata().
++    return 0;
+     return 
+     //header
+     4 + 
+@@ -531,6 +537,7 @@ EXPORT size_t retro_serialize_size()
+ 
+ EXPORT bool retro_serialize(void *data, size_t size)
+ {
++    return false;
+     if (log_cb) {
+         log_cb(RETRO_LOG_INFO, "retro_serialize. Checking size\n");
+     }
+@@ -657,6 +664,7 @@ bool deserialize_legacy(const void *data, size_t size) {
+ 
+ EXPORT bool retro_unserialize(const void *data, size_t size)
+ {
++    return false;
+     if (log_cb) {
+         log_cb(RETRO_LOG_INFO, "lua deserialize\n");
+     }

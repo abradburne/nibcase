@@ -20,6 +20,7 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | PSP | owned games (CSO, ISO) | 1x, copy_image hidden: Ridge Racer 2's race 12.1 ms, God of War's title 13.5, LocoRoco 3.9, Burnout 4.8 | long play, a game's placard |
 | Arcade | MAME's free sets (mamedev.org): Robby Roto, Gridlee, Teeter Torture and 5 more | the core 4.6-7.3 ms average, 11 at worst; no frame over 16.7 | Neo Geo and CPS (BIOS sets, owned games), the button layout, a placard |
 | Mega-CD, 32X, Pico (PicoDrive) | Sonic the Hedgehog and Stalactites through PicoDrive (the Mega Drive and Master System paths); no Mega-CD, 32X or Pico game yet | the core 5.5 ms on average on the DS+ (Sonic; BlastEm 9.7), 4.2 (Stalactites); no frame over 16.7 | a Mega-CD disc with its BIOS, a 32X and a Pico game, a placard through PicoDrive |
+| PICO-8 (FAKE-08) | eight free carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, a long game |
 
 ## The first SNES release, 2026-10-20
 
@@ -535,3 +536,45 @@ it; 12.3, 12.4, 12.5 ms with it, every frame then on the panel's refresh (16.68 
 - **Not yet checked:** a Mega-CD disc (no BIOS here), a 32X game and a Pico game;
   RetroAchievements through PicoDrive (its description declares MD and GG, which were
   checked through BlastEm and Gearsystem, not PicoDrive).
+
+## PICO-8 / FAKE-08 (2026-12-11)
+
+Built and run in the aarch64 build machine only (an Apple silicon VM): **nothing here was run on
+the RG DS+**, and a frame's cost there says nothing about the Cortex-A55, so none is given.
+"Runs" means it ran there.
+
+- **Core:** FAKE-08 814991a (2026-06-13; reports `fake-08 0.0.2.20a`, 60 Hz, 22,050 Hz sound,
+  128 x 128), built from `packaging/cores/fake08/PKGBUILD` with its two patches, `platform=unix`
+  and `-mcpu=cortex-a55`. Not in Arch Linux ARM's repositories.
+- **Carts** (free, each from its author's own repository, none committed): Minima and Anteform
+  (Feneric, GPL-3.0; `.p8.png`), Scumm-8's game (Liquidream, MIT; `.p8`), Crate (HarmonyHoney,
+  Unlicense; `.p8`), Pico8Platformer (Enichan, MIT; `.p8.png`), Bongo Cat (aquova, CC0;
+  `.p8.png`), FAKE-08's own `ld45.p8` (MIT) and Antsy Alien Attack Pico (Wimpy's World, MIT;
+  `.p8.png`).
+- **Played** (`nibcase-test --bench <core> <cart> --system PICO8 --frames 1800 --press ...`,
+  frames looked at): seven run as they should, title to play, with input. **Antsy Alien Attack
+  Pico** plays its title and first zone, then stops on a Lua error (`attempt to perform
+  arithmetic on field 'wait' (a function value)`) and drops to FAKE-08's cart browser: the
+  core's compatibility, not looked into further. One line of the seven, Scumm-8:
+  `core=fake-08 version=0.0.2.20a frames=1800 fps=60.00000 size=128x128 video=b1a231a1f39a0bc8
+  audio=ec571a63cab6b1e5`.
+- **Zipped:** `Minima.p8.png.zip` gives the same picture as the cart itself (600 frames,
+  `video=a2304a98e9acd57f` both).
+- **Project sources aren't carts:** two `.p8` files whose code is `#include`d from `.lua` files
+  beside them (2048 by rbits0, the Platformer's text cart) show a black screen, run in place
+  too.
+- **Save states:** `nibcase-test --state-check` says `core has no supported save states`, as
+  meant (the patch). Before the patch, a state restored the picture but not the game: the core
+  logged `PERSIST ERROR: attempt to persist a light C function` and a Lua state of 0 bytes.
+- **In the player** (headless, `SDL_VIDEODRIVER=dummy`): Minima for 600 frames exits 0, and on
+  SIGTERM exits 0; the log names the buttons (`B=Button O A=Button X Start=Button Pause`); the
+  saves folder holds `cdata/minima0.p8d.txt` and no state; the screenshot shows the game 768 x
+  768 in the middle of the top panel, the bottom panel blank.
+- **The log survives a save:** before the first patch the process's `stderr` was closed when a
+  cart with cartdata was unloaded (seen as `nibcase-test` ending with status 1 and no message).
+- **Retro8** ddc06a1 (GPL-3.0), tried with the same carts: Bongo Cat and `ld45` right; the
+  Platformer without its ground, Crate's timer stuck; the other four black or stopped on Lua
+  errors; O and X the other way round; no save states. Not registered, not packaged.
+- **Checks:** `make check` passes (the `pico8_carts_and_their_names` test covers the names,
+  `registration.rs` the core's description).
+- **Not checked:** anything on the device; sound by ear; carts that `load()` other carts.

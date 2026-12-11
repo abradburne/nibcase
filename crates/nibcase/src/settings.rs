@@ -5,25 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 pub fn stem(path: &Path) -> String {
-    let mut name = path
-        .file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
-    if path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
-    {
-        if let Some((base, ext)) = name.rsplit_once('.') {
-            if nibcase_libretro::systems::System::ALL
-                .into_iter()
-                .any(|s| s.extensions().iter().any(|e| ext.eq_ignore_ascii_case(e)))
-            {
-                name = base.to_owned();
-            }
-        }
-    }
-    name
+    nibcase_libretro::systems::game_name(path)
 }
 pub fn core_id(path: &Path) -> String {
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -49,6 +31,8 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// (960 x 544) by whole steps with square pixels, as every cartridge's is; its stick is the PSP's.
 /// An arcade board's picture is the shape of its cabinet's 4:3 monitor (3:4 for an upright one),
 /// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps.
+/// A PICO-8 cart's 128 x 128 is six times its size by whole steps (768 x 768, the top panel's
+/// height) with square pixels, as it is drawn: the defaults, nothing of its own.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(
