@@ -21,6 +21,7 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | Virtual Boy, Pokémon Mini, Watara Supervision | not yet | no session can start: nib-cheevos doesn't name these consoles yet. rcheevos' side and each core's memory were checked ([below](#virtual-boy-pokémon-mini-and-watara-supervision)) |
 | Atari 2600, Atari 7800 | not yet | no session can start: nib-cheevos' console table has no `A2600` or `A7800` (below); the memory each core shows was checked in the build machine |
 | ColecoVision, Intellivision, Vectrex | not yet | no session can start: nib-cheevos 0.4.1 doesn't know these folders (below) |
+| SuperGrafx, PC-FX, Neo Geo CD | not yet | nib-cheevos has no console for their folders yet, and no game with a set to hand: see below |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
 DSlot description leaves it out. The memory and hashing are rcheevos' for every system, so the
@@ -194,3 +195,31 @@ build machine; rcheevos 12.4 as nibkit vendors it):
   `NIBCASE_DEBUG=cheevos` (which logs how `rc_libretro` mapped the regions above): the player's
   own Virtual Boy game (Wario Land, say), Pokémon Mini game (Pokémon Party mini) and Supervision
   game. The homebrew used for the other checks isn't known to the service.
+
+## SuperGrafx, PC-FX and Neo Geo CD
+
+Not earned yet, and not declared. What was checked (2026-12-11, by reading rcheevos 12.4 as
+nib-cheevos vendors it, and the cores; nothing was played against the service):
+
+- **SuperGrafx**: the service has no SuperGrafx console. Its games are filed under the PC
+  Engine, `RC_CONSOLE_PC_ENGINE` (8): rhash gives `.sgx` to the PC Engine's rule (the whole
+  file, a 512-byte copier header left out). The PC Engine's memory in rcheevos is 8 KiB of
+  system RAM and the CD's RAM; the SuperGrafx has 32 KiB, which Beetle SuperGrafx shows as its
+  system RAM (and 2 KiB of backup RAM as save RAM). rcheevos has no rule against any of the
+  core's settings.
+- **PC-FX**: `RC_CONSOLE_PCFX` (49), hashed from the disc's boot program (`rc_hash_pcfx_cd`);
+  2 MiB of system RAM and the internal and external backup RAM. Beetle PC-FX shows 2 MiB as its
+  system RAM and its backup RAM as save RAM, through the memory ids. No setting is ruled out.
+- **Neo Geo CD**: `RC_CONSOLE_NEO_GEO_CD` (56), hashed from the disc's `IPL.TXT` and the
+  programs it names; the 68000's work RAM. NeoCD gives a memory map
+  (`RETRO_ENVIRONMENT_SET_MEMORY_MAPS`) and the memory ids. rcheevos rules out one setting, the
+  Universe BIOS (`neocd_bios` beginning `uni-bios`), which is why nibcase doesn't ask for that
+  file; the CD Speed Hack and Skip CD Loading are allowed.
+
+What is missing: **nib-cheevos' console table** (`nib_cheevos::hash::CONSOLES`, nibkit 0.4.1 and
+0.5.0) has no entry for `SGFX`, `PCFX` or `NEOCD`, so nibcase logs "SGFX has no RetroAchievements
+console" and DSlot can't hash their games. It needs `SGFX` as id 8 (`sgx`, `pce`), `PCFX` as 49
+and `NEOCD` as 56 (discs). After that, each system needs one game with a set played to its
+placard on the device with `NIBCASE_DEBUG=cheevos` (for the SuperGrafx one of its own games, which use the
+memory past the PC Engine's 8 KiB; any PC-FX and Neo Geo CD game the service knows), the memory lines
+checked against the above, and then the system added to `System::achievements`.

@@ -68,13 +68,18 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// times, by whole steps; its bottom panel is on in play, for the controller's keypad
 /// (keypad.rs). An Intellivision's 352 x 224 goes twice into the panel by whole steps (Fit
 /// fills its width); its stick is the controller's 16-direction disc.
+/// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps. A Neo Geo
+/// CD game is the arcade Neo Geo's picture on a television: the same. A PC-FX game changes
+/// resolution too (256 or 341 pixels across, 240 or 480 lines, its video at others) on a 4:3
+/// television: fitted at the TV's shape, as the PlayStation's. A SuperGrafx game is a PC
+/// Engine's picture: whole steps, square pixels.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(
             "scale",
             "Scale",
             &[("integer", "Integer"), ("fit", "Fit")],
-            if matches!(system, "GW" | "PS" | "VECTREX") {
+            if matches!(system, "GW" | "PS" | "VECTREX" "PCFX") {
                 "fit"
             } else {
                 "integer"
@@ -84,7 +89,7 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "aspect",
             "Aspect",
             &[("square", "Square pixels"), ("tv", "Console TV shape")],
-            if matches!(system, "PS" | "ARCADE" | "A2600") {
+            if matches!(system, "PS" | "ARCADE" | "A2600" "PCFX" "NEOCD") {
                 "tv"
             } else {
                 "square"
@@ -343,6 +348,37 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The PC-FX is fitted at the television's shape, as the PlayStation; the Neo Geo CD is the
+    /// arcade's 4:3 by whole steps; the SuperGrafx is the PC Engine's whole steps of square
+    /// pixels.
+    #[test]
+    fn display_defaults_by_system() {
+        let default = |system: &str, key: &str| {
+            frontend(system)
+                .into_iter()
+                .find(|d| d.key == key)
+                .and_then(|d| d.default)
+        };
+        for (system, scale, aspect) in [
+            ("PCFX", "fit", "tv"),
+            ("PS", "fit", "tv"),
+            ("NEOCD", "integer", "tv"),
+            ("ARCADE", "integer", "tv"),
+            ("SGFX", "integer", "square"),
+            ("PCE", "integer", "square"),
+        ] {
+            assert_eq!(
+                default(system, "scale"),
+                Some(Value::from(scale)),
+                "{system}"
+            );
+            assert_eq!(
+                default(system, "aspect"),
+                Some(Value::from(aspect)),
+                "{system}"
+            );
+        }
+    }
     #[test]
     fn early_consoles_defaults() {
         let default = |system: &str, key: &str| {

@@ -25,6 +25,9 @@ game (the Atari 2600 aside); disc systems never do.
 | Atari Lynx | `LYNX` | `.lnx` | Handy | Zlib | `libretro-handy`, pinned bc55d46 |
 | PC Engine | `PCE` | `.pce` | Beetle PCE Fast | GPL-2.0 | `libretro-beetle-pce-fast` (Arch Linux ARM) |
 | PC Engine CD | `PCECD` | `.cue` (+ its tracks) `.chd` | Beetle PCE Fast | GPL-2.0 | the same |
+| PC Engine SuperGrafx | `SGFX` | `.sgx` `.pce` | Beetle SuperGrafx | GPL-2.0 | `libretro-beetle-supergrafx` (Arch Linux ARM) |
+| PC-FX | `PCFX` | `.chd` `.cue` (+ its tracks) `.m3u` | Beetle PC-FX | GPL-2.0 | `libretro-beetle-pcfx`, pinned c1650ba |
+| Neo Geo CD | `NEOCD` | `.chd` `.cue` (+ its tracks) | NeoCD | **Non-commercial** (its Z80; the rest LGPL-3.0, GPL-2.0-or-later, MIT) | `libretro-neocd`, pinned b1e04c7 |
 | Neo Geo Pocket (Color) | `NGP` | `.ngp` `.ngc` | Beetle NeoPop | GPL-2.0 | `libretro-beetle-ngp`, pinned a50d5ac |
 | WonderSwan (Color) | `WS` | `.ws` `.wsc` | Beetle Cygne | GPL-2.0 | `libretro-beetle-wswan`, pinned 4b01295 |
 | Game & Watch | `GW` | `.mgw` | gw-libretro | Zlib | `libretro-gw`, pinned 91d599b |
@@ -47,6 +50,7 @@ Each core has a small package of nibcase's, `nibcase-<core>` (`nibcase-snes9x`,
 `nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`,
 `nibcase-stella`, `nibcase-prosystem`), which depends on the core's and registers it with DSlot: an alpm hook
 `nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-gearcoleco`, `nibcase-freeintv`, `nibcase-vecx`), which depends on the core's and registers it with DSlot: an alpm hook
+`nibcase-pcsx-rearmed`, `nibcase-ppsspp`, `nibcase-fbneo`, `nibcase-picodrive`, `nibcase-beetle-supergrafx`, `nibcase-beetle-pcfx`, `nibcase-neocd`), which depends on the core's and registers it with DSlot: an alpm hook
 runs `nibcase-test --sync`, which asks the installed core for its options and writes
 `/usr/share/dslot/emulators/nibcase-<core>.toml`, with one `[systems]` entry for each system the
 core plays. Pinned cores are built from `packaging/cores/<core>/PKGBUILD`. The frontend never
@@ -60,6 +64,10 @@ and may be distributed with the usual obligations (the core's source for the GPL
 **vecx is non-commercial too, as built**: its code is GPL-3.0, but the Vectrex's system ROM
 (with Mine Storm) is compiled into it, and that ROM's rights holder, Smith Engineering, allowed
 only not-for-profit copies (`packaging/cores/vecx/README.md` has the source of that).
+(the core's source for the GPL ones). **NeoCD is non-commercial too**: its own code is
+LGPL-3.0, but the Z80 it is built with (`src/3rdparty/z80/z80.cpp`, Juergen Buchmueller's) is
+"freeware for non-commercial purposes", and its YM2610 is MAME's `fm.c` (GPL-2.0-or-later by its
+header file); the package installs both licence texts.
 
 **`.chd` and `.cue`** belong to PC Engine CD, Mega-CD and PlayStation, and `.chd` and `.pbp` to
 the PSP too: the folder decides which. A Pico cart is a Mega Drive dump, known by its folder too,
@@ -68,6 +76,8 @@ anywhere else is a Mega Drive cart).
 So is an Atari 2600 or 7800 cart named `.bin`: in `Roms/A2600` or `Roms/A7800` it is theirs,
 anywhere else the Mega Drive's; `.a26` and `.a78` are theirs wherever they are.
 `.bin` and `.rom` are ColecoVision's, Intellivision's and Vectrex's as well, by the folder.
+the PSP too: the folder decides which, as it does for the PC-FX's and the Neo Geo CD's discs,
+and for a SuperGrafx card named `.pce`. A Pico cart is a Mega Drive dump, known by its folder too.
 
 **PicoDrive** is the Mega Drive's default (its description's priority 90, BlastEm's 80): on the
 RG DS+ it takes about half BlastEm's time a frame (Sonic 5.5 ms against 9.7, BlastEm now and then
@@ -97,6 +107,8 @@ card (`/mnt/roms/BIOS` or the second card's); nibcase uses the card that has the
 | `colecovision.rom` | ColecoVision | Yes | `2c66f5911e5b42b8ebe113403548eee7` | 8,192 bytes. |
 | `exec.bin` | Intellivision | Yes, with `grom.bin` | `62e761035cb657903761800f4437b8af` | The Executive ROM. |
 | `grom.bin` | Intellivision | Yes, with `exec.bin` | `0cd5946c6473e42e8e4c2137785e427f` | The Graphics ROM. Both on the same card; named in capitals (`EXEC.BIN`, `GROM.BIN`) they are found too. |
+| `pcfx.rom` | PC-FX | Yes | `08e36edbea28a017f79f8d4f7ff9b6d7` | v1.00, 1,048,576 bytes. |
+| any name, in `BIOS/neocd/` | Neo Geo CD | Yes, one | by contents: see below | `neocd_z.rom`, `neocd_f.rom`, `neocd_t.rom` and the others the Neo Geo CD's notes list. |
 | `scph5501.bin` | PlayStation | No (recommended) | `490f666e1afb15b7362b406ed1cea246` | Without any PlayStation BIOS the core's own (HLE) plays most games, and the menu says which file to add. |
 | `scph1001.bin` | PlayStation | No | `924e392ed05558ffdb115408c263dccf` | |
 | `scph7001.bin` | PlayStation | No | `1e68c231d0896b7eadcad1d7d8e76129` | |
@@ -106,8 +118,8 @@ card (`/mnt/roms/BIOS` or the second card's); nibcase uses the card that has the
 | `7800 BIOS (U).rom` | Atari 7800 | No | `0763f1ffb006ddbe32e52d497ee848ae` | Not needed and not looked for by nibcase: the core loads it when it is in the first card's `BIOS/` (`7800 BIOS (E).rom` for a PAL cart) and starts the cart directly when it isn't. Not tried here. |
 
 A system whose BIOS is required doesn't start without it, and says which file is missing and
-where it looked ; the Intellivision, which needs two, names each one missing. looked. Checksums are libretro's documentation's (the Handy, Beetle PCE Fast and PCSX
-ReARMed and PokeMini and ProSystem ; Gearcoleco's and FreeIntv's three above pages) and, for `disksys.rom`, the player's checked file.
+where it looked ; the Intellivision, which needs two, names each one missing. Fast, looked. Checksums are libretro's documentation's (the Handy, Beetle PCE Fast and PCSX
+ReARMed and PokeMini and ProSystem ; Gearcoleco's and FreeIntv's three above PC-FX and PCSX pages) and, for `disksys.rom`, the player's checked file.
 
 ## Notes by system
 
@@ -396,3 +408,57 @@ options. A, B, Select and Start are the console's.
 - **Settings** have three levels (game, console, default) with the "Use …" rule; options a core's
   description declares live in DSlot's settings, the rest in nibcase's own file. A game's own
   defaults (a WonderSwan game's orientation) sit below any level the player set.
+
+### SuperGrafx
+
+Beetle SuperGrafx plays a card as a SuperGrafx game when its name ends `.sgx` or its checksum is
+one of the SuperGrafx's own games' (the core's list); anything else in `Roms/SGFX` plays as a
+PC Engine game unless the core's Force SuperGrafx Emulation option is on. Checked with HuC's
+SuperGrafx example: as `.sgx` it finds the second video chip, renamed `.pce` it does not, and
+with the option on it does again. Beetle PCE Fast, the PC Engine's core, loads the `.sgx` but
+has no SuperGrafx hardware (the example halts, saying so), so `.sgx` is not its file.
+
+The core also plays ordinary PC Engine HuCards and CDs. It is registered for the SuperGrafx
+alone: on the build machine it costs the same as Beetle PCE Fast for a PC Engine game, which is
+no reason to offer a second core, and nothing was measured on the device. The display is the
+PC Engine's (whole steps, square pixels), and so are the buttons (B is II, A is I, as the core
+lays them out).
+
+### PC-FX
+
+Discs only: `.chd`, `.cue` with its tracks, or an `.m3u` listing a game's discs (the core reads
+playlists and swaps discs through libretro's disc control, though its own description lists no
+`.m3u`). `pcfx.rom` is required. The core changes resolution between a game's menus, its play
+and its video (256 to 341 across), so the picture is fitted to the screen at the television's
+4:3, smoothed, as the PlayStation's is.
+
+The pad's six buttons keep their rows: III, II and I along Y, B and A, and IV, V and VI on X, L
+and R (the core puts III on X and IV on Y); the pad's two mode switches are L2 and R2.
+
+### Neo Geo CD
+
+**The BIOS.** NeoCD looks in a `neocd` folder in the system folder and knows a BIOS by its
+contents, whatever its name. Put your console's in `BIOS/neocd/` on either card: the CDZ's
+(`neocd_z.rom`; `neocd.bin` in MAME), the front loader's (`neocd_f.rom`, `front-sp1.bin`) or the
+top loader's (`neocd_t.rom`, `top-sp1.bin`), or the SMKDAN version of one (`neocd_sz.rom`,
+`neocd_sf.rom`, `neocd_st.rom`). One of those names loose in `BIOS/` is found too. nibcase
+never writes to that folder: the core's system folder is nibcase's own
+(`~/.local/share/nibcase/NEOCD/`), with links to the files found, and the core keeps the
+console's memory card (`neocd.srm`) beside the links. With several BIOSes the core's BIOS
+Select option chooses; the option exists only once the core has found one, so it is not in the
+description DSlot reads. The Universe BIOS is not asked for: RetroAchievements rules it out.
+
+At the pinned commit the core has a built-in replacement BIOS, which it calls incomplete, and
+falls back to it when it finds no file. nibcase still asks for a real one and doesn't start
+without (a state made on one doesn't load on the other). A file that isn't a BIOS (the wrong
+contents) is passed over by the core, which then plays on its built-in one.
+
+**Loading.** The console's single-speed drive made for long waits. The core's Skip CD Loading
+(it fast-forwards the loading screens) is on as it comes, and nibcase leaves it so. Its CD
+Speed Hack (the BIOS's wait for the drive stops the 68000 instead of spinning it; meant for
+slow machines) is off as it comes and stays off until it is measured on the device.
+RetroAchievements has a rule against neither.
+
+**Display.** 304 x 224 (the core leaves 8 of the console's 320 columns off each side; its
+Horizontal Overscan option), at the 4:3 of the television, as the arcade Neo Geo: nibcase asks the core for its 4:3 shape rather than square
+pixels. Buttons are the core's: the pad's A, B, C and D on B, A, Y and X.

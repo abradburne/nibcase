@@ -70,6 +70,15 @@ pub enum System {
     /// GCE's Vectrex: carts as `.vec`, `.gam` or `.bin` (the last known by its folder,
     /// `VECTREX`). No BIOS file: the core has the system ROM in it.
     Vectrex,
+    /// NEC's PC Engine SuperGrafx: HuCards as `.sgx`, or `.pce` in its folder, `SGFX`. No BIOS.
+    SuperGrafx,
+    /// NEC's PC-FX: discs as `.chd`, `.cue` with its tracks, or an `.m3u` listing a game's
+    /// discs. Its folder is `PCFX`. The player's `pcfx.rom` in `BIOS/`.
+    PcFx,
+    /// SNK's Neo Geo CD: discs as `.chd` or `.cue` with its tracks. Its folder is `NEOCD`. The
+    /// BIOS is the player's own, of any of the three models, in `BIOS/neocd/`
+    /// ([`System::bios_folder`]).
+    NeoGeoCd,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -174,6 +183,20 @@ pub const CORES: &[CoreSpec] = &[
         name: "vecx",
         systems: &[System::Vectrex],
     },
+    // The SuperGrafx alone: it plays ordinary PC Engine games too, but wasn't measured against
+    // mednafen_pce_fast on the RG DS+, so it isn't the PC Engine's second choice.
+    CoreSpec {
+        name: "mednafen_supergrafx",
+        systems: &[System::SuperGrafx],
+    },
+    CoreSpec {
+        name: "mednafen_pcfx",
+        systems: &[System::PcFx],
+    },
+    CoreSpec {
+        name: "neocd",
+        systems: &[System::NeoGeoCd],
+    },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
 /// and so does the player without `--core` ([`System::default_core`]). 100; PicoDrive 90, below
@@ -231,6 +254,27 @@ pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
             // context: 660x820, just over the panel's rows, rather than 330x410 doubled.
             ("vecx_res_multi", "2"),
         ],
+    ),
+];
+pub const HANDHELD_DEFAULTS: &[(&str, &[(&str, &str)])] = &[
+    (
+        "ppsspp",
+        &[
+            // nibcase's context is OpenGL ES; there is no Vulkan to try first.
+            ("ppsspp_backend", "opengl"),
+            // The 32 MB PSP-1000, which every UMD game runs on: a state is half the size (the
+            // core's states hold the PSP's memory whole; over 64 MiB they aren't kept).
+            ("ppsspp_psp_model", "psp_1000"),
+        ],
+    ),
+    (
+        "neocd",
+        // The core says its picture's shape is its pixels' (1:1 PAR) unless told otherwise, so
+        // nibcase's Aspect would have nothing to choose between: with this the Console TV
+        // shape is the 4:3 of the television, as the arcade Neo Geo's monitor. (The core's
+        // loading speed-up, Skip CD Loading, is on as it comes; its CD Speed Hack, which
+        // changes what the 68000 runs, stays off until it is measured on the device.)
+        &[("neocd_aspect_ratio", "4:3 DAR")],
     ),
 ];
 
@@ -353,7 +397,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 30] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -381,6 +425,9 @@ impl System {
         Self::ColecoVision,
         Self::Intellivision,
         Self::Vectrex,
+        Self::SuperGrafx,
+        Self::PcFx,
+        Self::NeoGeoCd,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -415,6 +462,9 @@ impl System {
             Self::ColecoVision => "COLECO",
             Self::Intellivision => "INTV",
             Self::Vectrex => "VECTREX",
+            Self::SuperGrafx => "SGFX",
+            Self::PcFx => "PCFX",
+            Self::NeoGeoCd => "NEOCD",
         }
     }
     pub fn label(self) -> &'static str {
@@ -446,6 +496,9 @@ impl System {
             Self::ColecoVision => "ColecoVision",
             Self::Intellivision => "Intellivision",
             Self::Vectrex => "Vectrex",
+            Self::SuperGrafx => "SuperGrafx",
+            Self::PcFx => "PC-FX",
+            Self::NeoGeoCd => "Neo Geo CD",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -486,6 +539,11 @@ impl System {
             Self::ColecoVision => &["col", "rom", "bin"],
             Self::Intellivision => &["int", "bin", "rom"],
             Self::Vectrex => &["vec", "gam", "bin"],
+            // A SuperGrafx HuCard is often dumped as .pce, the PC Engine's: its folder decides.
+            Self::SuperGrafx => &["sgx", "pce"],
+            // .chd and .cue are the other disc systems' too: the folder decides.
+            Self::PcFx => &["m3u", "chd", "cue"],
+            Self::NeoGeoCd => &["chd", "cue"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -537,7 +595,12 @@ impl System {
     pub fn discs(self) -> bool {
         matches!(
             self,
-            Self::PcEngineCd | Self::PlayStation | Self::Psp | Self::MegaCd
+            Self::PcEngineCd
+                | Self::PlayStation
+                | Self::Psp
+                | Self::MegaCd
+                | Self::PcFx
+                | Self::NeoGeoCd
         )
     }
     /// Whether its games earn RetroAchievements in nibcase: DSlot passes the sign-in to a core
@@ -566,6 +629,7 @@ impl System {
             Self::ColecoVision => Some("colecovision.rom"),
             // The Executive ROM; its Graphics ROM is needed too ([`System::bios_with`]).
             Self::Intellivision => Some("exec.bin"),
+            Self::PcFx => Some("pcfx.rom"),
             _ => None,
         }
     }
@@ -579,11 +643,34 @@ impl System {
         }
     }
     /// The BIOS files it can't start without, one of which must be in `BIOS/`: the Mega-CD's,
-    /// one a region, as PicoDrive's libretro page names them (US, Europe, Japan).
+    /// one a region, as PicoDrive's libretro page names them (US, Europe, Japan); the Neo Geo
+    /// CD's, one a model (CDZ, front loader, top loader, then the names MAME gives the same
+    /// three), as NeoCD's README names them, in `BIOS/neocd/` ([`System::bios_folder`]). The
+    /// Universe BIOS isn't listed: RetroAchievements refuses a game played with it.
     pub fn bios_one_of(self) -> &'static [&'static str] {
         match self {
             Self::MegaCd => &["bios_CD_U.bin", "bios_CD_E.bin", "bios_CD_J.bin"],
+            Self::NeoGeoCd => &[
+                "neocd_z.rom",
+                "neocd_f.rom",
+                "neocd_t.rom",
+                "neocd_sz.rom",
+                "neocd_sf.rom",
+                "neocd_st.rom",
+                "neocd.bin",
+                "front-sp1.bin",
+                "top-sp1.bin",
+            ],
             _ => &[],
+        }
+    }
+    /// The folder under the system folder its core looks for its BIOS in, where it isn't the
+    /// system folder itself: NeoCD reads every `.rom`, `.bin` and `.zip` in `neocd/`, knows a
+    /// BIOS by its contents whatever its name, and keeps its memory card there too.
+    pub fn bios_folder(self) -> Option<&'static str> {
+        match self {
+            Self::NeoGeoCd => Some("neocd"),
+            _ => None,
         }
     }
     pub fn takes(self, path: &Path) -> bool {
@@ -1074,5 +1161,59 @@ mod tests {
         assert!(System::Atari2600.takes(Path::new("/Roms/A2600/Coast.BIN")));
         assert!(System::Atari7800.takes(Path::new("/Roms/A7800/Coast.zip")));
         assert!(controls(System::Snes).is_empty());
+    }
+    #[test]
+    fn supergrafx_pc_fx_and_neo_geo_cd() {
+        for (system, core) in [
+            (System::SuperGrafx, "mednafen_supergrafx"),
+            (System::PcFx, "mednafen_pcfx"),
+            (System::NeoGeoCd, "neocd"),
+        ] {
+            assert_eq!(System::from_id(system.id()), Some(system));
+            assert_eq!(system.default_core(), core);
+            let library = format!("/usr/lib/libretro/{core}_libretro.so");
+            assert_eq!(System::of_core(Path::new(&library)), [system]);
+            assert!(!system.achievements());
+        }
+        for (name, system) in [
+            ("Coast.sgx", System::SuperGrafx),
+            ("Coast.sgx.zip", System::SuperGrafx),
+            ("/Roms/SGFX/Coast.pce", System::SuperGrafx),
+            ("/Roms/SGFX/Coast.zip", System::SuperGrafx),
+            ("/Roms/PCFX/Coast.chd", System::PcFx),
+            ("/Roms/PCFX/Coast.cue", System::PcFx),
+            ("/Roms/PCFX/Coast.m3u", System::PcFx),
+            ("/Roms/NEOCD/Coast.chd", System::NeoGeoCd),
+            ("/Roms/NEOCD/Coast.cue", System::NeoGeoCd),
+            // Outside their folders these are what they were before.
+            ("Coast.pce", System::PcEngine),
+            ("Coast.cue", System::PcEngineCd),
+            ("Coast.chd", System::PcEngineCd),
+            ("Coast.m3u", System::PlayStation),
+        ] {
+            assert_eq!(System::from_rom(Path::new(name)), Some(system), "{name}");
+        }
+        // The PC Engine's own core stays its only one.
+        assert_eq!(System::PcEngine.default_core(), "mednafen_pce_fast");
+        assert!(System::SuperGrafx.takes(Path::new("Coast.zip")) && !System::SuperGrafx.discs());
+        for system in [System::PcFx, System::NeoGeoCd] {
+            assert!(system.discs() && !system.takes(Path::new("Coast.zip")));
+        }
+        assert!(!System::NeoGeoCd.takes(Path::new("Coast.m3u")));
+        assert_eq!(System::PcFx.bios(), Some("pcfx.rom"));
+        assert_eq!(System::NeoGeoCd.bios(), None);
+        assert_eq!(System::NeoGeoCd.bios_folder(), Some("neocd"));
+        assert!(System::NeoGeoCd.bios_one_of().contains(&"neocd_z.rom"));
+        assert!(!System::NeoGeoCd
+            .bios_one_of()
+            .iter()
+            .any(|f| f.starts_with("uni-bios")));
+        assert_eq!(System::MegaCd.bios_folder(), None);
+        assert_eq!(
+            handheld_default("neocd", "neocd_aspect_ratio"),
+            Some("4:3 DAR")
+        );
+        assert_eq!(handheld_default("neocd", "neocd_cdspeedhack"), None);
+        assert_eq!(handheld_default("neocd", "neocd_loadskip"), None);
     }
 }

@@ -193,9 +193,21 @@ fn run() -> Result<(), String> {
         .clone()
         .unwrap_or_else(|| default_saves(rom, &args.system, &name));
     // A core that reads files of its own package from the system folder (PPSSPP) gets a
-    // folder of nibcase's for it; the others the BIOS folder on the cards.
-    let bios = match (args.bios.as_deref(), core_files(&args.system)) {
-        (None, Some(files)) => files.link(
+    // folder of nibcase's for it; one that reads its BIOS from a folder of its own under the
+    // system folder and writes there too (NeoCD) a folder of nibcase's with links to the
+    // player's files; the others the BIOS folder on the cards.
+    let own_folder = System::from_id(&args.system).and_then(|s| Some((s, s.bios_folder()?)));
+    let bios = match (args.bios.as_deref(), core_files(&args.system), own_folder) {
+        (explicit, _, Some((system, folder))) => bios_folder(
+            explicit,
+            &nibkit::paths::rom_roots(),
+            system,
+            folder,
+            &nibkit::paths::AppDirs::new("nibcase")
+                .data
+                .join(&args.system),
+        )?,
+        (None, Some(files), _) => files.link(
             &nibkit::paths::AppDirs::new("nibcase")
                 .data
                 .join(&args.system),
@@ -211,7 +223,11 @@ fn run() -> Result<(), String> {
     // add, rather than leave the core to fail at load.
     if let Some(system) = System::from_id(&args.system) {
         let needed = system.bios_one_of();
-        if !needed.is_empty() && !needed.iter().any(|f| bios.join(f).is_file()) {
+        // (One in a folder of its own was looked for there: `bios_folder`.)
+        if system.bios_folder().is_none()
+            && !needed.is_empty()
+            && !needed.iter().any(|f| bios.join(f).is_file())
+        {
             return Err(format!(
                 "no {} BIOS in {}: add the one for the disc's region ({})",
                 system.label(),
@@ -514,6 +530,99 @@ impl CoreFiles {
         }
         Ok(system.to_owned())
     }
+}
+/// The system folder for a core that looks for its BIOS in a folder of its own under it
+/// (`System::bios_folder`: NeoCD reads every `.rom`, `.bin` and `.zip` in `neocd/`, whatever
+/// its name, and keeps its memory card there): `links`, a folder of nibcase's, with
+/// `<folder>/` in it holding a link to each of the player's files. Theirs are whatever is in
+/// `BIOS/<folder>/` on a card (libretro's layout), or else the files in `BIOS/` itself with the
+/// names `System::bios_one_of` lists; the first card (or `explicit` alone) that has any. The
+/// player's folder is never written to: what the core makes lands beside the links. Without a
+/// BIOS the system doesn't start, and says where to put one.
+fn bios_folder(
+    explicit: Option<&Path>,
+    roots: &[PathBuf],
+    system: System,
+    folder: &str,
+    links: &Path,
+) -> Result<PathBuf, String> {
+    let candidates: Vec<PathBuf> = match explicit {
+        // Whole paths: a link is read from where it lies, not from where nibcase was started.
+        Some(dir) => vec![std::path::absolute(dir).unwrap_or_else(|_| dir.to_owned())],
+        None => roots
+            .iter()
+            .filter_map(|p| p.parent())
+            .map(|p| p.join("BIOS"))
+            .collect(),
+    };
+    let entries = |dir: &Path| -> Vec<std::fs::DirEntry> {
+        std::fs::read_dir(dir)
+            .map(|d| d.flatten().collect())
+            .unwrap_or_default()
+    };
+    // macOS's `._` files are not BIOSes; nor is the memory card a core kept there before.
+    let ours = |e: &std::fs::DirEntry| -> bool {
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        let kind = [".rom", ".bin", ".zip"].iter().any(|x| name.ends_with(x));
+        let whole = e.metadata().is_ok_and(|m| m.is_dir() || m.len() > 0);
+        !name.starts_with("._") && whole && (kind || e.path().is_dir())
+    };
+    let found = candidates.iter().find_map(|dir| {
+        let inside: Vec<PathBuf> = entries(&dir.join(folder))
+            .iter()
+            .filter(|e| ours(e))
+            .map(std::fs::DirEntry::path)
+            .collect();
+        if !inside.is_empty() {
+            return Some(inside);
+        }
+        let loose: Vec<PathBuf> = entries(dir)
+            .iter()
+            .filter(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                ours(e)
+                    && e.path().is_file()
+                    && system
+                        .bios_one_of()
+                        .iter()
+                        .any(|f| f.eq_ignore_ascii_case(&name))
+            })
+            .map(std::fs::DirEntry::path)
+            .collect();
+        (!loose.is_empty()).then_some(loose)
+    });
+    let Some(found) = found else {
+        let at = candidates
+            .first()
+            .map_or_else(|| PathBuf::from("BIOS"), |d| d.join(folder));
+        return Err(format!(
+            "no {} BIOS in {}: add your console's ({})",
+            system.label(),
+            at.display(),
+            system.bios_one_of().join(", ")
+        ));
+    };
+    let dir = links.join(folder);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    // Links left from another time (a card taken out, a file renamed) go; files the core made
+    // there (its memory card) stay.
+    for entry in entries(&dir) {
+        if std::fs::read_link(entry.path()).is_ok_and(|at| !found.contains(&at)) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+    for target in &found {
+        let Some(name) = target.file_name() else {
+            continue;
+        };
+        let link = dir.join(name);
+        if link.symlink_metadata().is_ok() {
+            continue;
+        }
+        std::os::unix::fs::symlink(target, &link)
+            .map_err(|e| format!("{}: {e}", link.display()))?;
+    }
+    Ok(links.to_owned())
 }
 /// BIOS files may live on either card. An explicit directory always wins. A system that needs
 /// one (`System::bios`: Lynx, PC Engine CD, Disk System) uses the card that has it, and doesn't
@@ -924,6 +1033,9 @@ fn player(
     // Photographs (Game & Watch), PlayStation's changing resolutions and the Vectrex's lines
     // are scaled smoothly.
     s.smooth = watch || matches!(prefs.system.as_str(), "PS" | "VECTREX");
+    // Photographs (Game & Watch) and PlayStation's changing resolutions are scaled smoothly;
+    // the PC-FX's change too.
+    s.smooth = watch || matches!(prefs.system.as_str(), "PS" | "PCFX");
     let mut keys = unit::Keys::new(&prefs.name);
     let mut card: Option<Vec<bool>> = None;
     // A controller with a keypad (the ColecoVision's): touch keys on the bottom panel while it
@@ -1582,6 +1694,61 @@ mod tests {
         std::fs::remove_dir_all(temp).unwrap();
     }
 
+    /// NeoCD looks in `<system>/neocd/` and writes there: it gets a folder of nibcase's with
+    /// links to the player's files, from `BIOS/neocd/` or by name from `BIOS/`, on either card.
+    #[test]
+    fn a_bios_in_a_folder_of_its_own_is_linked() {
+        let temp = std::env::temp_dir().join(format!("nibcase-neocd-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        let roots = [temp.join("one/Roms"), temp.join("two/Roms")];
+        let links = temp.join("data/NEOCD");
+        let find = |explicit: Option<&Path>| {
+            bios_folder(explicit, &roots, System::NeoGeoCd, "neocd", &links)
+        };
+        std::fs::create_dir_all(temp.join("one/BIOS/neocd")).unwrap();
+        std::fs::create_dir_all(temp.join("two/BIOS")).unwrap();
+        // None anywhere: the message names the folder and the files.
+        let error = find(None).unwrap_err();
+        assert!(
+            error.contains("Neo Geo CD") && error.contains("neocd_z.rom"),
+            "{error}"
+        );
+        assert!(error.contains(&temp.join("one/BIOS/neocd").display().to_string()));
+        // Not a BIOS: an empty file, a macOS shadow, another system's file loose in BIOS/.
+        std::fs::write(temp.join("one/BIOS/neocd/empty.rom"), b"").unwrap();
+        std::fs::write(temp.join("one/BIOS/neocd/._neocd_z.rom"), b"x").unwrap();
+        std::fs::write(temp.join("two/BIOS/syscard3.pce"), b"x").unwrap();
+        assert!(find(None).is_err());
+        // By its name in the second card's BIOS/ itself, any case.
+        std::fs::write(temp.join("two/BIOS/NEOCD_Z.ROM"), b"placeholder").unwrap();
+        assert_eq!(find(None).unwrap(), links);
+        assert_eq!(
+            std::fs::read_link(links.join("neocd/NEOCD_Z.ROM")).unwrap(),
+            temp.join("two/BIOS/NEOCD_Z.ROM")
+        );
+        assert!(!links.join("neocd/syscard3.pce").exists());
+        // What the core writes there is kept, and is not on the card.
+        std::fs::write(links.join("neocd/neocd.srm"), b"card").unwrap();
+        // Under any name in the first card's BIOS/neocd/: that card's, the old link gone.
+        std::fs::write(temp.join("one/BIOS/neocd/my cdz.bin"), b"placeholder").unwrap();
+        assert_eq!(find(None).unwrap(), links);
+        assert!(links.join("neocd/NEOCD_Z.ROM").symlink_metadata().is_err());
+        assert_eq!(
+            std::fs::read_link(links.join("neocd/my cdz.bin")).unwrap(),
+            temp.join("one/BIOS/neocd/my cdz.bin")
+        );
+        assert_eq!(
+            std::fs::read(links.join("neocd/neocd.srm")).unwrap(),
+            b"card"
+        );
+        assert!(!temp.join("one/BIOS/neocd/neocd.srm").exists());
+        // --bios DIR alone is looked in.
+        assert!(find(Some(&temp.join("missing"))).is_err());
+        assert_eq!(find(Some(&temp.join("two/BIOS"))).unwrap(), links);
+        assert!(links.join("neocd/NEOCD_Z.ROM").exists());
+        assert!(links.join("neocd/my cdz.bin").symlink_metadata().is_err());
+        std::fs::remove_dir_all(temp).unwrap();
+    }
     /// PPSSPP's files are linked into a system folder of nibcase's; a file the core made there is
     /// kept, a link to where the package no longer is is made again.
     #[test]

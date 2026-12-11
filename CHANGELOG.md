@@ -44,6 +44,21 @@
   Vectrex is drawn by the GPU at the panel's 768 rows, upright in its own shape, and its stick
   is the Vectrex's. The menu's Play page lists these systems' controls.
 
+
+- **PC Engine SuperGrafx**, through Beetle SuperGrafx (`nibcase-beetle-supergrafx`, with Arch
+  Linux ARM's `libretro-beetle-supergrafx`): HuCards (`.sgx`, or `.pce` there) in `Roms/SGFX`,
+  no BIOS. Beetle PCE Fast stays the PC Engine's core.
+- **PC-FX**, through Beetle PC-FX (`nibcase-beetle-pcfx`, with `libretro-beetle-pcfx` built
+  pinned at c1650ba): discs (`.chd`, `.cue`, `.m3u`) in `Roms/PCFX`, with the player's
+  `pcfx.rom`, which nibcase names when it isn't there. Fitted to the screen at 4:3; the pad's
+  six buttons keep their rows (III, II, I on Y, B, A; IV, V, VI on X, L, R).
+- **Neo Geo CD**, through NeoCD (`nibcase-neocd`, with `libretro-neocd` built pinned at b1e04c7;
+  **non-commercial licence**, for the Z80 it is built with): discs (`.chd`, `.cue`) in
+  `Roms/NEOCD`, with the player's BIOS in `BIOS/neocd/` (any of the front loader's, top
+  loader's or CDZ's; a loose `neocd_z.rom` and the like in `BIOS/` is found too), linked into a
+  folder of nibcase's so the core never writes to the player's. 4:3, as the arcade Neo Geo.
+- RetroAchievements are not earned for the three yet (docs/retroachievements.md).
+
 ## 0.3.2
 
 - Cargo.lock names the workspace's crates at its version: 0.3.1's still had nibcase-libretro and

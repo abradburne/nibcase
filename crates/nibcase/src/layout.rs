@@ -69,6 +69,43 @@ pub const STICKS: &[(&str, [&str; 4])] = &[(
 
 /// How far the stick is pushed before it presses a direction, as for Stick as D-pad (input.rs).
 const STICK_PRESSED: i16 = 12000;
+    },
+    Table {
+/// L and R, Mode on Select. PC-FX: the pad's lower row, III, II and I, along the DS+'s left,
+/// bottom and right face buttons, and its upper row, IV, V and VI, on X, L and R (Beetle PC-FX
+/// puts III on X and IV on Y, which breaks the row).
+pub const TABLES: &[Table] = &[
+    Table {
+        system: "MD",
+        label: "Mega Drive",
+        keys: &[
+            (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
+            (RETRO_DEVICE_ID_JOYPAD_B, "B"),
+            (RETRO_DEVICE_ID_JOYPAD_A, "C"),
+            (RETRO_DEVICE_ID_JOYPAD_X, "X"),
+            (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
+            (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
+            (RETRO_DEVICE_ID_JOYPAD_SELECT, "Mode"),
+            (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
+        ],
+        required: &["A", "B", "C"],
+    },
+    Table {
+        system: "PCFX",
+        label: "PC-FX",
+        keys: &[
+            (RETRO_DEVICE_ID_JOYPAD_Y, "III"),
+            (RETRO_DEVICE_ID_JOYPAD_B, "II"),
+            (RETRO_DEVICE_ID_JOYPAD_A, "I"),
+            (RETRO_DEVICE_ID_JOYPAD_X, "IV"),
+            (RETRO_DEVICE_ID_JOYPAD_L, "V"),
+            (RETRO_DEVICE_ID_JOYPAD_R, "VI"),
+            (RETRO_DEVICE_ID_JOYPAD_SELECT, "Select"),
+            (RETRO_DEVICE_ID_JOYPAD_START, "Run"),
+        ],
+        required: &["I", "II", "III"],
+    },
+];
 
 /// A RetroPad id's name on the DS+ (its printed button), for the log.
 fn ds_name(id: u32) -> &'static str {
@@ -305,6 +342,34 @@ mod tests {
         // A core that doesn't name the switches plays as it lays itself out.
         let other = Layout::new("A2600", &described(&[(B, "Fire")]));
         assert_eq!(press(&other, &[X, Y]), 1 << X | 1 << Y);
+    }
+
+    /// Beetle PC-FX's own layout (III on X, IV on Y): the DS+'s Y, B, A are the pad's lower
+    /// row, III, II, I, and its X, L, R the upper row, IV, V, VI. The mode switches go through.
+    #[test]
+    fn a_pc_fx_pad_keeps_its_rows() {
+        const L2: u32 = RETRO_DEVICE_ID_JOYPAD_L2;
+        let core = described(&[
+            (B, "II"),
+            (A, "I"),
+            (X, "III"),
+            (Y, "IV"),
+            (L, "V"),
+            (R, "VI"),
+            (L2, "MODE 1 (Switch)"),
+            (SELECT, "Select"),
+            (START, "Run"),
+        ]);
+        let layout = Layout::new("PCFX", &core);
+        assert_eq!(press(&layout, &[Y]), 1 << X, "Y is III");
+        assert_eq!(press(&layout, &[X]), 1 << Y, "X is IV");
+        assert_eq!(press(&layout, &[B, A]), 1 << B | 1 << A);
+        assert_eq!(press(&layout, &[L, R]), 1 << L | 1 << R);
+        assert_eq!(press(&layout, &[L2, START]), 1 << L2 | 1 << START);
+        assert_eq!(
+            layout.said,
+            "PC-FX pad: Y=III B=II A=I X=IV L=V R=VI Select=Select Start=Run"
+        );
     }
 
     /// A core that doesn't name A, B and C plays as it lays itself out; so does a system
