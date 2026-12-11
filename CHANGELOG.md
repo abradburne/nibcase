@@ -75,6 +75,22 @@
 - **EGL and GLES stay loaded** once a core has had a context: Flycast deletes GL buffers from
   static destructors when its library closes, and crashed on exit in an unloaded libGLdispatch.
 
+
+- **Saturn, as two candidates to measure** (not yet run on the RG DS+; the system may not
+  stay): discs (`.chd`, `.cue`, and `.m3u` for Yabause) in `Roms/SATURN`, through **Yabause**
+  (`nibcase-yabause`, Arch Linux ARM's `libretro-yabause`: software-rendered, no BIOS needed)
+  or **YabaSanshiro** (`nibcase-yabasanshiro`, with `libretro-yabasanshiro` built pinned at
+  10f50ef for OpenGL ES 3 with its AArch64 SH-2 recompiler; it needs the player's BIOS, and
+  nibcase names the files when none is there). Fitted at the television's 4:3; the Saturn pad
+  laid out as the Mega Drive's (A, B, C on Y, B, A; X, Y, Z on X, L, R; L and R on L2 and R2)
+  with either core. Neither core keeps save states across sessions, so there is no resume and
+  no States page; RetroAchievements isn't declared (docs/retroachievements.md).
+- **Sound from a core's own thread** is played: a core whose sound chip runs on a thread
+  (YabaSanshiro) calls the audio callback from it, where nibcase had no context and dropped
+  the samples.
+- **A playlist isn't handed to a core that reads none**: an `.m3u` for a core whose extensions
+  don't list it is refused with a message (YabaSanshiro started with an empty drive).
+
 ## 0.3.2
 
 - Cargo.lock names the workspace's crates at its version: 0.3.1's still had nibcase-libretro and

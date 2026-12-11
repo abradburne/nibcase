@@ -1,6 +1,7 @@
 /* Original deterministic libretro fixture. No emulator implementation or game is included. */
 #include "libretro.h"
 #include <string.h>
+#include <pthread.h>
 #ifdef NIBCASE_TEST_STDOUT
 #include <stdio.h>
 #endif
@@ -123,6 +124,7 @@ bool retro_load_game(const struct retro_game_info *g) {
 }
 void retro_unload_game(void) {}
 void retro_reset(void) { frame=0; }
+static void *outside_sound(void *sound) { batch(sound,4); sample(400,-400); return 0; }
 void retro_run(void) {
     if(mode==5 && frame==1) {
         struct retro_core_options_v2 defs = {(void *)categories, (void *)options};
@@ -169,6 +171,13 @@ void retro_run(void) {
         video(pixels,2,2,format==RETRO_PIXEL_FORMAT_XRGB8888?16:8);
     }
     int16_t sound[8]={(int16_t)frame,-(int16_t)frame,100,-100,200,-200,300,-300};
+    /* Mode 12 sends its sound from a thread of its own, as a core whose sound chip runs on
+       one does. */
+    if(mode==12) {
+        pthread_t t;
+        if(!pthread_create(&t,0,outside_sound,sound)) pthread_join(t,0);
+        frame++; return;
+    }
     batch(sound,4); sample(400,-400); frame++;
 }
 /* Mode 9 has no save states, as gw-libretro hasn't. */

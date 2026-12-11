@@ -106,6 +106,48 @@ pub const TABLES: &[Table] = &[
         required: &["I", "II", "III"],
     },
 ];
+    },
+    Table {
+///
+/// Saturn: its pad is the Mega Drive's six-button pad with two shoulder buttons, so it is laid
+/// out the same way, and a Sega game's buttons are where they are for the Mega Drive: A, B, C
+/// (the row nearly every game plays with) on Y, B and A, X, Y, Z on X, L and R, and the pad's
+/// own L and R on L2 and R2. The cores put A and B on the DS+'s B and A, X and Y on Y and X,
+/// and C and Z on the shoulders, each the other way round (Yabause C on R, YabaSanshiro C on
+/// L): the same game would change hands with the core.
+pub const TABLES: &[Table] = &[
+    Table {
+        system: "MD",
+        label: "Mega Drive",
+        keys: &[
+            (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
+            (RETRO_DEVICE_ID_JOYPAD_B, "B"),
+            (RETRO_DEVICE_ID_JOYPAD_A, "C"),
+            (RETRO_DEVICE_ID_JOYPAD_X, "X"),
+            (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
+            (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
+            (RETRO_DEVICE_ID_JOYPAD_SELECT, "Mode"),
+            (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
+        ],
+        required: &["A", "B", "C"],
+    },
+    Table {
+        system: "SATURN",
+        label: "Saturn",
+        keys: &[
+            (RETRO_DEVICE_ID_JOYPAD_Y, "A"),
+            (RETRO_DEVICE_ID_JOYPAD_B, "B"),
+            (RETRO_DEVICE_ID_JOYPAD_A, "C"),
+            (RETRO_DEVICE_ID_JOYPAD_X, "X"),
+            (RETRO_DEVICE_ID_JOYPAD_L, "Y"),
+            (RETRO_DEVICE_ID_JOYPAD_R, "Z"),
+            (RETRO_DEVICE_ID_JOYPAD_L2, "L"),
+            (RETRO_DEVICE_ID_JOYPAD_R2, "R"),
+            (RETRO_DEVICE_ID_JOYPAD_START, "Start"),
+        ],
+        required: &["A", "B", "C", "X", "Y", "Z"],
+    },
+];
 
 /// A RetroPad id's name on the DS+ (its printed button), for the log.
 fn ds_name(id: u32) -> &'static str {
@@ -261,6 +303,8 @@ mod tests {
     const SELECT: u32 = RETRO_DEVICE_ID_JOYPAD_SELECT;
     const START: u32 = RETRO_DEVICE_ID_JOYPAD_START;
     const UP: u32 = RETRO_DEVICE_ID_JOYPAD_UP;
+    const L2: u32 = RETRO_DEVICE_ID_JOYPAD_L2;
+    const R2: u32 = RETRO_DEVICE_ID_JOYPAD_R2;
 
     fn press(layout: &Layout, ids: &[u32]) -> u16 {
         layout.apply(ids.iter().fold(0, |m, id| m | 1 << id))
@@ -297,6 +341,49 @@ mod tests {
             layout.said,
             "Mega Drive pad: Y=A B=B A=C X=X L=Y R=Z Select=Mode Start=Start"
         );
+    }
+
+    /// The Saturn's two cores name the pad's buttons alike and put C and Z on opposite
+    /// shoulders (their input descriptors, read with `nibcase-test --bench`): the DS+'s buttons
+    /// are the same Saturn buttons with either.
+    #[test]
+    fn a_saturn_pad_is_the_same_with_either_core() {
+        let yabause = described(&[
+            (B, "A"),
+            (A, "B"),
+            (R, "C"),
+            (Y, "X"),
+            (X, "Y"),
+            (L, "Z"),
+            (L2, "L"),
+            (R2, "R"),
+            (START, "Start"),
+        ]);
+        let sanshiro = described(&[
+            (A, "B"),
+            (L, "C"),
+            (Y, "X"),
+            (B, "A"),
+            (X, "Y"),
+            (R, "Z"),
+            (L2, "L"),
+            (R2, "R"),
+            (START, "Start"),
+        ]);
+        let said = "Saturn pad: Y=A B=B A=C X=X L=Y R=Z L2=L R2=R Start=Start";
+        for (core, c, z) in [(&yabause, R, L), (&sanshiro, L, R)] {
+            let layout = Layout::new("SATURN", core);
+            assert_eq!(layout.said, said);
+            assert_eq!(press(&layout, &[Y]), 1 << B, "Y is the pad's A");
+            assert_eq!(press(&layout, &[B]), 1 << A, "B is B");
+            assert_eq!(press(&layout, &[A]), 1 << c, "A is C");
+            assert_eq!(press(&layout, &[X]), 1 << Y, "X is X");
+            assert_eq!(press(&layout, &[L]), 1 << X, "L is Y");
+            assert_eq!(press(&layout, &[R]), 1 << z, "R is Z");
+            assert_eq!(press(&layout, &[L2, R2]), 1 << L2 | 1 << R2);
+            assert_eq!(press(&layout, &[UP, START]), 1 << UP | 1 << START);
+            assert_eq!(press(&layout, &[SELECT]), 1 << SELECT, "not the pad's");
+        }
     }
 
     /// Names are compared without case or "button"; a three-button core has no X, Y, Z, and the

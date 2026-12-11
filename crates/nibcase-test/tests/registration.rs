@@ -115,6 +115,8 @@ fn generate_validate_update_and_remove_only_owned_descriptions() {
         ("mednafen_pcfx", "PCFX"),
         ("neocd", "NEOCD"),
         ("flycast", "DC"),
+        ("yabause", "SATURN"),
+        ("yabasanshiro", "SATURN"),
     ] {
         let core_library = cores.join(format!("{name}_libretro.so"));
         std::fs::copy(&library, &core_library).unwrap();

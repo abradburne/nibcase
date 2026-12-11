@@ -20,6 +20,7 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | PSP | owned games (CSO, ISO) | 1x, copy_image hidden: Ridge Racer 2's race 12.1 ms, God of War's title 13.5, LocoRoco 3.9, Burnout 4.8 | long play, a game's placard |
 | Arcade | MAME's free sets (mamedev.org): Robby Roto, Gridlee, Teeter Torture and 5 more | the core 4.6-7.3 ms average, 11 at worst; no frame over 16.7 | Neo Geo and CPS (BIOS sets, owned games), the button layout, a placard |
 | SuperGrafx, PC-FX, Neo Geo CD | HuC's SuperGrafx example; placeholders for the two BIOS systems | not run on the device | everything on the device; any PC-FX or Neo Geo CD game |
+| Saturn (candidates) | Twelve Snakes (homebrew) in a VM, through Yabause and YabaSanshiro | **nothing yet**: not installed, not timed | everything on the device: speed first (the system may not stay), a commercial game, a real BIOS, sound, 3D |
 | Mega-CD, 32X, Pico (PicoDrive) | Sonic the Hedgehog and Stalactites through PicoDrive (the Mega Drive and Master System paths); no Mega-CD, 32X or Pico game yet | the core 5.5 ms on average on the DS+ (Sonic; BlastEm 9.7), 4.2 (Stalactites); no frame over 16.7 | a Mega-CD disc with its BIOS, a 32X and a Pico game, a placard through PicoDrive |
 | Virtual Boy, Pokémon Mini, Watara Supervision | free homebrew and test programs, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panels, the stick as the right D-pad, a real game, a placard (needs nibkit) |
 | Atari 2600 | 2048 (free homebrew, MIT) and an original test program, in the build machine | not run on the DS+ yet | everything on the device: the core's cost, the panels, the buttons and switches; a paddle game; real games; RetroAchievements (waits for nibkit) |
@@ -861,3 +862,50 @@ runs; nothing here says how fast the Cortex-A55 and the Mali-G52 play a Dreamcas
    off, Delay Frame Swapping, then a pinned build of the core for the Cortex-A55 with LTO as
    PPSSPP's. Never SH4 underclocking by default: RetroAchievements refuses it.
 
+
+## Saturn: two candidate cores, in the build machine only (2026-12-11)
+
+Nothing here was run on the RG DS+, and a time below says only that the core runs: the build
+machine is a VM on another CPU, drawing with llvmpipe. The Saturn is registered so that its two
+candidates can be timed in the player on the device; it is dropped if neither is fast enough.
+
+Game: Twelve Snakes 3.0.1 (homebrew, from its author's releases; a 2D game, a 500 KB data
+track, no CD audio), as its `.cue` and `.iso`, as a `.cue` with a 2352-byte `.bin`, and as
+`.chd` (chdman 0.289). No BIOS file: none was downloaded.
+
+| Core | Runs with | 1800 frames from boot | Continues from a state |
+|---|---|---|---|
+| Yabause 0.9.15 (8926b0c, Arch Linux ARM's package) | no BIOS (its own) | 320x240, p50 0.66 ms, p99 2.9 ms | yes (`--state-check`) |
+| YabaSanshiro 3.4.2 (10f50ef, the package built here) | an empty file as `saturn_bios.bin` and Force HLE BIOS, or it refuses the game | 320x240 on llvmpipe as OpenGL ES 3.2 and held to 3.1; p50 4.7 ms with Auto-frameskip off, 16.7 ms with it on (the core waits each frame out itself) | yes |
+
+- **The picture** is the game's title, the same from both cores, the right way up; Start
+  pressed twice reaches its lobby, the same from both (`--press`, `--frame`).
+- **YabaSanshiro's recompiler runs** (`sh2coretype`: dynarec 2.4 ms a frame, interpreter 3.4,
+  before the package's build), and its sound arrives once nibcase takes it from the core's
+  thread: until then every run had no samples at all. The game is silent through its title in
+  both cores, so **what sound is like isn't known**.
+- **The player** (SDL's dummy drivers): both cores start, lay the pad out ("Saturn pad: Y=A B=B
+  A=C X=X L=Y R=Z L2=L R2=R Start=Start"), and leave their backup memory in the saves folder
+  (Yabause `game.srm`, 64 KiB; YabaSanshiro `yabasanshiro/backup.bin`, 8 MiB). **Neither leaves
+  a resume state**: both declare their states single-session.
+- **Discs:** `.cue` with `.iso` and with a raw `.bin`: both cores. `.m3u`: Yabause; refused for
+  YabaSanshiro. **A `.chd` of one track fails in both**: Yabause refuses it ("Cannot initialize
+  Game") and YabaSanshiro logs the same line and runs on without the game (a black 320x224
+  picture, where the game gives 320x240). The same disc with a second (audio) track added plays as a `.chd` in
+  both, the pictures the same as the `.cue`'s. The cause, in a debugger on Yabause built from
+  the same commit: both cores' CHD reader (`ISOCDReadSectorFADFromCHD`, the same code in each)
+  finds a sector's track by the start of the track after it, and for a disc's last track
+  reads that from past the end of its track list (here it read 0, so sector 207 was in no
+  track). So **the last track of any `.chd` is at the mercy of what lies after the list**: a
+  one-track disc may not load, and a disc's last audio track may not play. A `.cue` is read
+  by other code and has neither fault.
+- **Not run:** Beetle Saturn (673f3e5 builds; it has no BIOS of its own and stops at "Cannot
+  open BIOS file"), so it isn't registered; Kronos (its libretro core asks only for an OpenGL
+  4.3 core context: ruled out from its build files, never built).
+
+**To do on the device, in this order:** each core's cost per frame in a commercial game in
+play, a 2D and a 3D one, with a real BIOS (Yabause with `nibcase-test --bench`; YabaSanshiro in
+the player with `NIBCASE_DEBUG=frames`, since the bench reads every frame back from the GPU);
+YabaSanshiro's Auto-frameskip off against on, and Yabause's thread count; whether the Mali's
+OpenGL ES 3.1 draws YabaSanshiro's picture rightly (its polygon modes: the tessellation one
+needs an extension); sound; memory use; the button table in the hand; a multi-disc game.

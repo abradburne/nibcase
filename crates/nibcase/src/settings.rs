@@ -45,7 +45,9 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// raster of pixels, so it is fitted to the panel by default rather than scaled by whole steps,
 /// and it can be shown whole or as its LCDs alone. A PlayStation game changes resolution as it
 /// goes (320 x 240, 512 x 240, 640 x 480) on a 4:3 television, so it is fitted at the TV's
-/// shape; its pad is the player's choice. A PSP game's 480 x 272 is twice as large on the panel
+/// shape; its pad is the player's choice. A Saturn game does the same (320 or 352 across, 224 or
+/// 240 lines, 640 or 704 x 448 or 480 interlaced, often a menu in one and the game in another),
+/// so it is fitted at the TV's shape too. A PSP game's 480 x 272 is twice as large on the panel
 /// (960 x 544) by whole steps with square pixels, as every cartridge's is; its stick is the PSP's.
 /// An arcade board's picture is the shape of its cabinet's 4:3 monitor (3:4 for an upright one),
 /// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps.
@@ -82,7 +84,7 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "scale",
             "Scale",
             &[("integer", "Integer"), ("fit", "Fit")],
-            if matches!(system, "GW" | "PS" | "VECTREX" "PCFX" "DC") {
+            if matches!(system, "GW" | "PS" | "VECTREX" "PCFX" "DC" "SATURN") {
                 "fit"
             } else {
                 "integer"
@@ -92,7 +94,7 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "aspect",
             "Aspect",
             &[("square", "Square pixels"), ("tv", "Console TV shape")],
-            if matches!(system, "PS" | "ARCADE" | "A2600" "PCFX" "NEOCD" "DC") {
+            if matches!(system, "PS" | "ARCADE" | "A2600" "PCFX" "NEOCD" "DC" "SATURN") {
                 "tv"
             } else {
                 "square"
@@ -449,5 +451,21 @@ mod tests {
             assert_eq!(default(system, "scale"), Some("integer".into()), "{system}");
             assert_eq!(default(system, "aspect"), Some("square".into()), "{system}");
         }
+    }
+    /// A Saturn game changes resolution as it goes, as a PlayStation game does: fitted, at the
+    /// television's shape. No pad to choose: the core's is the Saturn's own.
+    #[test]
+    fn a_saturn_game_is_fitted_at_the_tvs_shape() {
+        let default = |system: &str, key: &str| {
+            frontend(system)
+                .into_iter()
+                .find(|d| d.key == key)
+                .and_then(|d| d.default)
+        };
+        assert_eq!(default("SATURN", "scale"), Some(Value::from("fit")));
+        assert_eq!(default("SATURN", "aspect"), Some(Value::from("tv")));
+        assert_eq!(default("SATURN", "stick"), Some(true.into()));
+        assert!(default("SATURN", "pad").is_none());
+        assert_eq!(default("MD", "scale"), Some(Value::from("integer")));
     }
 }

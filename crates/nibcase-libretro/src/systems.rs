@@ -83,6 +83,10 @@ pub enum System {
     /// `.m3u` listing a game's discs. Its folder is `DC`. The BIOS is the player's own and
     /// optional (the core has its own, HLE). The core draws with the GPU (OpenGL ES 3).
     Dreamcast,
+    /// Sega Saturn: discs as `.chd`, `.cue` with its tracks, or an `.m3u` listing a game's discs.
+    /// Its folder is `SATURN`. The BIOS is the player's own: optional for Yabause, which has an
+    /// emulated one, and needed by YabaSanshiro ([`System::optional_bios`], [`core_needs_bios`]).
+    Saturn,
 }
 /// A core nibcase registers with DSlot: `/usr/lib/libretro/<name>_libretro.so`, described as
 /// `nibcase-<name>`, playing these systems (the first is the one it is inferred for).
@@ -204,6 +208,17 @@ pub const CORES: &[CoreSpec] = &[
     CoreSpec {
         name: "flycast",
         systems: &[System::Dreamcast],
+    },
+    // The Saturn's candidates (docs/validation.md, "Saturn"): neither is measured on the RG DS+
+    // yet, so the order is only which was looked at first. Yabause draws in software and needs
+    // no BIOS; YabaSanshiro draws with the GPU (OpenGL ES 3) and has an SH-2 recompiler.
+    CoreSpec {
+        name: "yabause",
+        systems: &[System::Saturn],
+    },
+    CoreSpec {
+        name: "yabasanshiro",
+        systems: &[System::Saturn],
     },
 ];
 /// Its description's priority: DSlot plays a system in the installed emulator with the highest,
@@ -468,7 +483,7 @@ pub fn handheld_default(core: &str, key: &str) -> Option<&'static str> {
         .map(|(_, v)| *v)
 }
 impl System {
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::Snes,
         Self::Nes,
         Self::MegaDrive,
@@ -500,6 +515,7 @@ impl System {
         Self::PcFx,
         Self::NeoGeoCd,
         Self::Dreamcast,
+        Self::Saturn,
     ];
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|s| s.id() == id)
@@ -538,6 +554,7 @@ impl System {
             Self::PcFx => "PCFX",
             Self::NeoGeoCd => "NEOCD",
             Self::Dreamcast => "DC",
+            Self::Saturn => "SATURN",
         }
     }
     pub fn label(self) -> &'static str {
@@ -573,6 +590,7 @@ impl System {
             Self::PcFx => "PC-FX",
             Self::NeoGeoCd => "Neo Geo CD",
             Self::Dreamcast => "Dreamcast",
+            Self::Saturn => "Saturn",
         }
     }
     pub fn extensions(self) -> &'static [&'static str] {
@@ -620,6 +638,8 @@ impl System {
             Self::NeoGeoCd => &["chd", "cue"],
             // A .gdi lists a GD-ROM's tracks as a .cue lists a CD's; a .cdi is a whole CD.
             Self::Dreamcast => &["m3u", "chd", "gdi", "cue", "cdi"],
+            // .chd and .cue are the other disc systems' too: the folder decides.
+            Self::Saturn => &["m3u", "chd", "cue"],
         }
     }
     /// The core that plays it by default: of those that play it, the one with the highest
@@ -654,6 +674,10 @@ impl System {
             // As libretro's Flycast page names it; in `BIOS/dc/` or `BIOS/`
             // ([`System::bios_folder`]).
             Self::Dreamcast => &["dc_boot.bin"],
+            // The Saturn's, as the Yabause and YabaSanshiro cores look for them, in this order
+            // (libretro's pages name the first; the other two are Beetle Saturn's names for the
+            // Japanese and the US / European BIOS).
+            Self::Saturn => &["saturn_bios.bin", "sega_101.bin", "mpr-17933.bin"],
             _ => &[],
         }
     }
@@ -701,6 +725,7 @@ impl System {
                 | Self::PcFx
                 | Self::NeoGeoCd
             Self::PcEngineCd | Self::PlayStation | Self::Psp | Self::MegaCd | Self::Dreamcast
+            Self::PcEngineCd | Self::PlayStation | Self::Psp | Self::MegaCd | Self::Saturn
         )
     }
     /// Whether its games earn RetroAchievements in nibcase: DSlot passes the sign-in to a core
@@ -818,6 +843,13 @@ impl System {
             .find(|c| stem == format!("{}_libretro", c.name))
             .map_or(&[], |c| c.systems)
     }
+}
+/// Whether `core` can't start a game of `system` without one of the system's
+/// [`System::optional_bios`], though another core can. YabaSanshiro refuses a Saturn game
+/// without a BIOS file (its emulated BIOS is behind an option, and wants the file there even
+/// so); Yabause plays on its own.
+pub fn core_needs_bios(core: &str, system: System) -> bool {
+    system == System::Saturn && core == "yabasanshiro"
 }
 /// Core option defaults a game's own bytes call for, as (key, value), below anything the player
 /// set. A WonderSwan game says in its footer whether it is played holding the console upright:
@@ -1237,6 +1269,39 @@ mod tests {
             Some(System::Arcade)
         );
         assert!(System::Arcade.games_list().is_some() && System::Snes.games_list().is_none());
+    }
+    /// The Saturn: discs known by their folder, two cores, a BIOS only YabaSanshiro needs.
+    #[test]
+    fn saturn_discs_by_their_folder_and_its_cores() {
+        assert_eq!(System::from_id("SATURN"), Some(System::Saturn));
+        for name in [
+            "/Roms/SATURN/Coast.chd",
+            "/Roms/SATURN/Coast (Disc 1).cue",
+            "/Roms/SATURN/Coast.m3u",
+        ] {
+            assert_eq!(System::from_rom(Path::new(name)), Some(System::Saturn));
+        }
+        // Outside its folder a .chd or .cue is an older disc system's.
+        assert_ne!(
+            System::from_rom(Path::new("Coast.chd")),
+            Some(System::Saturn)
+        );
+        assert!(System::Saturn.discs() && !System::Saturn.takes(Path::new("Coast.zip")));
+        assert!(!System::Saturn.takes(Path::new("Coast.iso")));
+        for core in ["yabause", "yabasanshiro"] {
+            let path = format!("/usr/lib/libretro/{core}_libretro.so");
+            assert_eq!(System::from_core(Path::new(&path)), Some(System::Saturn));
+        }
+        // Not measured on the device yet: the first listed plays by default.
+        assert_eq!(System::Saturn.default_core(), "yabause");
+        assert_eq!(priority("yabause"), priority("yabasanshiro"));
+        assert_eq!(System::Saturn.bios(), None);
+        assert!(System::Saturn.bios_one_of().is_empty());
+        assert_eq!(System::Saturn.optional_bios()[0], "saturn_bios.bin");
+        assert!(core_needs_bios("yabasanshiro", System::Saturn));
+        assert!(!core_needs_bios("yabause", System::Saturn));
+        assert!(!core_needs_bios("yabasanshiro", System::PlayStation));
+        assert!(!System::Saturn.achievements());
     }
     #[test]
     fn picodrive_plays_the_mega_drive_and_is_second_for_the_8_bit_systems() {

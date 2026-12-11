@@ -22,6 +22,7 @@ report picks it up. Code: `crates/nibcase/src/achievements.rs`.
 | Atari 2600, Atari 7800 | not yet | no session can start: nib-cheevos' console table has no `A2600` or `A7800` (below); the memory each core shows was checked in the build machine |
 | ColecoVision, Intellivision, Vectrex | not yet | no session can start: nib-cheevos 0.4.1 doesn't know these folders (below) |
 | SuperGrafx, PC-FX, Neo Geo CD | not yet | nib-cheevos has no console for their folders yet, and no game with a set to hand: see below |
+| Saturn | not yet | nibkit's nib-cheevos has no `SATURN` console yet (see "The Saturn" below); then a game with a set, through Yabause |
 
 A system earns once a game of it has been played to its set's placard; until then the core's
 DSlot description leaves it out. The memory and hashing are rcheevos' for every system, so the
@@ -250,3 +251,29 @@ console) and GD-ROM tracks in the CHD reader. **Then, on the DS+:** a Dreamcast 
 as a `.gdi` or `.chd` (not a `.cdi`), played to its placard with `NIBCASE_DEBUG=cheevos`, before
 `System::achievements` declares it.
 
+
+## The Saturn
+
+Not declared, and not yet possible: three things were checked in the build machine (2026-12-11),
+none on the device.
+
+- **rcheevos has the console** (`RC_CONSOLE_SATURN`, 39): its memory is two regions, Work RAM
+  Low (1 MiB, the Saturn's $00200000, the service's $000000) and Work RAM High (1 MiB,
+  $06000000, the service's $100000); a disc is hashed by the Mega-CD's rule (the first 512
+  bytes of its data track; an `.m3u` by its first disc). It rules out no Saturn core and none
+  of their options.
+- **nibkit's nib-cheevos doesn't know the folder**: its console table (`hash.rs`) has no
+  `SATURN` entry, so a session stops at `cheevos: SATURN has no RetroAchievements console`
+  (seen with DSlot's environment and a made-up token file, before any request is made). It
+  needs `SATURN` there as console 39, a disc system with `cue`, `chd` and `m3u`: a change to
+  nibkit, not made here.
+- **The cores' memory:** Yabause gives a memory map of exactly those two regions (`LowWram` at
+  $0200000 and `HighWram` at $6000000, 1 MiB each: its `SET_MEMORY_MAPS` call), so it should
+  need nothing more. YabaSanshiro gives no memory map and no memory ids (its
+  `retro_get_memory_data` returns nothing): rcheevos has nothing to read through it, and it
+  can't earn without a change to the core.
+
+Still needed: the nibkit entry, then one Saturn game with a set played through Yabause on the
+DS+ to its placard (and Yabause fast enough to play it), before `SATURN` joins
+`System::achievements`. A save state can't carry the set's progress here: neither core keeps
+states across sessions.
