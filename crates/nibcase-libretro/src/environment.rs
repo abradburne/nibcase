@@ -11,6 +11,7 @@ extern "C" {
 fn install(c: &mut Context, definitions: Vec<OptionDef>) {
     let mut options = BTreeMap::new();
     let core = core_name(&c.core_path);
+    let mut withdrawn = Vec::new();
     for mut def in definitions {
         if def.values.is_empty() {
             continue;
@@ -36,7 +37,22 @@ fn install(c: &mut Context, definitions: Vec<OptionDef>) {
             selected
         } else {
             if c.overrides.contains_key(&def.key) {
-                c.error = Some(format!("invalid value {selected} for {}", def.key));
+                // A value the core offered and has now taken away falls back to its default
+                // (Flycast drops Per-Pixel alpha sorting once it sees a context that can't do
+                // it, OpenGL ES 3.1); one it never offered is a mistake.
+                let offered = c
+                    .options
+                    .get(&def.key)
+                    .is_some_and(|old| old.values.iter().any(|v| v.0 == selected));
+                if offered {
+                    eprintln!(
+                        "nibcase: the core no longer offers {selected} for {}: using {}",
+                        def.key, def.default
+                    );
+                    withdrawn.push(def.key.clone());
+                } else {
+                    c.error = Some(format!("invalid value {selected} for {}", def.key));
+                }
             }
             &def.default
         };
@@ -44,6 +60,9 @@ fn install(c: &mut Context, definitions: Vec<OptionDef>) {
             c.set_value(def.key.clone(), value);
         }
         options.insert(def.key.clone(), def);
+    }
+    for key in withdrawn {
+        c.overrides.remove(&key);
     }
     c.options = options;
 }

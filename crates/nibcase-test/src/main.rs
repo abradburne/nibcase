@@ -186,7 +186,16 @@ fn run() -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             return Ok(());
         }
-        core.load_game(&rom.ok_or("--bench needs a ROM")?)?;
+        let rom = rom.ok_or("--bench needs a ROM")?;
+        core.load_game(&rom)?;
+        // As the player plugs it (the Dreamcast's pad, with its memory card).
+        if let Some(ports) = system
+            .or_else(|| System::from_rom(&rom))
+            .or_else(|| System::from_core(&path))
+            .and_then(System::ports_to_name)
+        {
+            core.plug_one_pad(ports);
+        }
         for _ in 0..120 {
             core.run(0, [0; 2], false, 50)?;
         }

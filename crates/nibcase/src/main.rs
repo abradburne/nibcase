@@ -193,8 +193,19 @@ fn run() -> Result<(), String> {
         .unwrap_or_else(|| default_saves(rom, &args.system, &name));
     // A core that reads files of its own package from the system folder (PPSSPP) gets a
     // folder of nibcase's for it; the others the BIOS folder on the cards.
-    let bios = match (args.bios.as_deref(), core_files(&args.system)) {
-        (None, Some(files)) => files.link(
+    // A core that writes beside the BIOS it reads (Flycast) gets a folder of nibcase's too,
+    // with the player's BIOS linked in: the cards' BIOS/ is never written to.
+    let bios_folder = System::from_id(&args.system).and_then(System::bios_folder);
+    let bios = match (args.bios.as_deref(), core_files(&args.system), bios_folder) {
+        (None, Some(files), _) => files.link(
+            &nibkit::paths::AppDirs::new("nibcase")
+                .data
+                .join(&args.system),
+        )?,
+        (None, None, Some(folder)) => link_player_bios(
+            &card_bios(&nibkit::paths::rom_roots()),
+            folder,
+            System::from_id(&args.system).map_or(&[][..], System::optional_bios),
             &nibkit::paths::AppDirs::new("nibcase")
                 .data
                 .join(&args.system),
@@ -258,11 +269,16 @@ fn run() -> Result<(), String> {
     // won't, and the player should know why and what to add.
     if let Some(system) = System::from_id(&args.system) {
         let optional = system.optional_bios();
-        if !optional.is_empty() && !optional.iter().any(|f| bios.join(f).is_file()) {
+        // Where the core looks, and where the player puts the file.
+        let (at, said) = match bios_folder {
+            Some(folder) if args.bios.is_none() => (bios.join(folder), "BIOS/ on a card".into()),
+            Some(folder) => (bios.join(folder), bios.join(folder).display().to_string()),
+            None => (bios.clone(), bios.display().to_string()),
+        };
+        if !optional.is_empty() && !optional.iter().any(|f| at.join(f).is_file()) {
             saves.notices.push(format!(
-                "No {} BIOS in {}: playing with the core's own. Add {} for the best results",
+                "No {} BIOS in {said}: playing with the core's own. Add {} for the best results",
                 system.label(),
-                bios.display(),
                 optional[0]
             ));
         }
@@ -514,6 +530,49 @@ impl CoreFiles {
         Ok(system.to_owned())
     }
 }
+/// Each card's `BIOS/`, the first card's first.
+fn card_bios(roots: &[PathBuf]) -> Vec<PathBuf> {
+    roots
+        .iter()
+        .filter_map(|p| p.parent())
+        .map(|p| p.join("BIOS"))
+        .collect()
+}
+/// `system`, made, with `<folder>/` in it holding a link to each of `files` the player has: in
+/// a card's `BIOS/<folder>/` (as the core's own documentation lays it out) or its `BIOS/`. The
+/// system folder for a core that keeps files of its own beside the BIOS it reads (Flycast's
+/// `dc/dc_nvmem.bin`): those stay here, and the player's folder is only read. A link to a file
+/// that has gone or moved is taken away; a file put there by hand is left alone.
+fn link_player_bios(
+    cards: &[PathBuf],
+    folder: &str,
+    files: &[&str],
+    system: &Path,
+) -> Result<PathBuf, String> {
+    let dir = system.join(folder);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for file in files {
+        let found = cards
+            .iter()
+            .flat_map(|card| [card.join(folder).join(file), card.join(file)])
+            .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() > 0));
+        let link = dir.join(file);
+        match (std::fs::read_link(&link), &found) {
+            (Ok(at), Some(target)) if at == *target => continue,
+            (Ok(_), _) => {
+                let _ = std::fs::remove_file(&link);
+            }
+            // A file of the player's own there, or nothing.
+            (Err(_), _) if link.symlink_metadata().is_ok() => continue,
+            (Err(_), _) => {}
+        }
+        if let Some(target) = found {
+            std::os::unix::fs::symlink(&target, &link)
+                .map_err(|e| format!("{}: {e}", link.display()))?;
+        }
+    }
+    Ok(system.to_owned())
+}
 /// BIOS files may live on either card. An explicit directory always wins. A system that needs
 /// one (`System::bios`: Lynx, PC Engine CD, Disk System) uses the card that has it, and doesn't
 /// start without it.
@@ -625,8 +684,12 @@ fn discs(core: &mut Core) -> Option<(u32, Vec<String>)> {
     Some((at, names))
 }
 /// The PlayStation pad the player chose, among those the core offers: a DualShock, or the
-/// digital pad (the core's first).
+/// digital pad (the core's first). A Dreamcast's one pad, with every port named
+/// (`System::ports_to_name`).
 fn plug_pad(core: &mut Core, prefs: &Preferences) {
+    if let Some(ports) = System::from_id(&prefs.system).and_then(System::ports_to_name) {
+        core.plug_one_pad(ports);
+    }
     if prefs.system != "PS" {
         return;
     }
@@ -1474,6 +1537,47 @@ mod tests {
         .unwrap_err()
         .contains("aren't installed"));
         assert!(core_files("PSP").is_some() && core_files("PS").is_none());
+        // The Dreamcast's core writes beside its BIOS: the player's is linked into a folder of
+        // nibcase's, from BIOS/dc/ or BIOS/ on either card, and never written beside.
+        let cards = [temp.join("card1/BIOS"), temp.join("card2/BIOS")];
+        let system = temp.join("data/DC");
+        let link = system.join("dc/dc_boot.bin");
+        assert_eq!(
+            link_player_bios(&cards, "dc", &["dc_boot.bin"], &system).unwrap(),
+            system
+        );
+        assert!(system.join("dc").is_dir() && link.symlink_metadata().is_err());
+        std::fs::create_dir_all(&cards[1]).unwrap();
+        std::fs::write(cards[1].join("dc_boot.bin"), b"flat").unwrap();
+        link_player_bios(&cards, "dc", &["dc_boot.bin"], &system).unwrap();
+        assert_eq!(std::fs::read(&link).unwrap(), b"flat");
+        // The first card's, in the core's own layout, comes first.
+        std::fs::create_dir_all(cards[0].join("dc")).unwrap();
+        std::fs::write(cards[0].join("dc/dc_boot.bin"), b"foldered").unwrap();
+        std::fs::write(system.join("dc/dc_nvmem.bin"), b"the core's").unwrap();
+        link_player_bios(&cards, "dc", &["dc_boot.bin"], &system).unwrap();
+        assert_eq!(std::fs::read(&link).unwrap(), b"foldered");
+        assert_eq!(
+            std::fs::read_link(&link).unwrap(),
+            cards[0].join("dc/dc_boot.bin")
+        );
+        // Gone from the cards: the link goes; the core's own file stays, and nothing was made
+        // on the cards.
+        std::fs::remove_file(cards[0].join("dc/dc_boot.bin")).unwrap();
+        std::fs::remove_file(cards[1].join("dc_boot.bin")).unwrap();
+        link_player_bios(&cards, "dc", &["dc_boot.bin"], &system).unwrap();
+        assert!(link.symlink_metadata().is_err());
+        assert_eq!(
+            std::fs::read(system.join("dc/dc_nvmem.bin")).unwrap(),
+            b"the core's"
+        );
+        assert_eq!(std::fs::read_dir(&cards[0]).unwrap().count(), 1);
+        assert_eq!(std::fs::read_dir(&cards[1]).unwrap().count(), 0);
+        // A file put there by hand is left alone.
+        std::fs::write(&link, b"by hand").unwrap();
+        std::fs::write(cards[1].join("dc_boot.bin"), b"flat").unwrap();
+        link_player_bios(&cards, "dc", &["dc_boot.bin"], &system).unwrap();
+        assert_eq!(std::fs::read(&link).unwrap(), b"by hand");
         std::fs::remove_dir_all(temp).unwrap();
     }
 

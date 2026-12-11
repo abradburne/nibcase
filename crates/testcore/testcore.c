@@ -25,6 +25,13 @@ static const struct retro_core_option_v2_definition options[] = {
     {.key="fixture_hidden", .desc="A hidden option", .values={{"off", 0}, {"on", 0}}, .default_value="off"},
     {0}
 };
+/* The options as a core declares them again once it knows what it can't do: no 8888. */
+static const struct retro_core_option_v2_definition fewer_options[] = {
+    {.key="fixture_format", .desc="Pixel format", .category_key="video",
+        .values={{"1555", "0RGB1555"}, {"565", "RGB565"}}, .default_value="565"},
+    {.key="fixture_hidden", .desc="A hidden option", .values={{"off", 0}, {"on", 0}}, .default_value="off"},
+    {0}
+};
 static bool display(void) {
     struct retro_variable v = {"fixture_format", 0};
     env(RETRO_ENVIRONMENT_GET_VARIABLE, &v);
@@ -119,6 +126,10 @@ void retro_reset(void) { frame=0; }
 void retro_run(void) {
     if(mode==5 && frame==1) {
         struct retro_core_options_v2 defs = {(void *)categories, (void *)options};
+        env(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2, &defs);
+    }
+    if(mode==12 && frame==1) {
+        struct retro_core_options_v2 defs = {(void *)categories, (void *)fewer_options};
         env(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2, &defs);
     }
     struct retro_variable v={"fixture_format",0}; env(RETRO_ENVIRONMENT_GET_VARIABLE,&v);

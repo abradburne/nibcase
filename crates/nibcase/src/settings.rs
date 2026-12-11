@@ -49,13 +49,16 @@ fn choice(key: &str, label: &str, values: &[(&str, &str)], default: &str) -> Def
 /// (960 x 544) by whole steps with square pixels, as every cartridge's is; its stick is the PSP's.
 /// An arcade board's picture is the shape of its cabinet's 4:3 monitor (3:4 for an upright one),
 /// whatever its pixels: Neo Geo's 320 x 224 and CPS's 384 x 224 alike, by whole steps.
+/// A Dreamcast game draws 640 x 480 for a 4:3 television (some menus and 2D games 320 x 240,
+/// and the core's Internal Resolution multiplies either), so it is fitted at the TV's shape,
+/// the panel's own 4:3: 1024 x 768, 1.6 times, smoothly. Its stick is the Dreamcast's.
 pub fn frontend(system: &str) -> Vec<Def> {
     let mut defs = vec![
         choice(
             "scale",
             "Scale",
             &[("integer", "Integer"), ("fit", "Fit")],
-            if matches!(system, "GW" | "PS") {
+            if matches!(system, "GW" | "PS" | "DC") {
                 "fit"
             } else {
                 "integer"
@@ -65,7 +68,7 @@ pub fn frontend(system: &str) -> Vec<Def> {
             "aspect",
             "Aspect",
             &[("square", "Square pixels"), ("tv", "Console TV shape")],
-            if matches!(system, "PS" | "ARCADE") {
+            if matches!(system, "PS" | "ARCADE" | "DC") {
                 "tv"
             } else {
                 "square"
@@ -91,12 +94,13 @@ pub fn frontend(system: &str) -> Vec<Def> {
             default: Some(true.into()),
         },
         // A PSP has an analog stick of its own: the stick is that, and the D-pad the D-pad.
+        // So has a Dreamcast pad.
         Def {
             key: "stick".into(),
             label: "Stick as D-pad".into(),
             kind: Kind::Toggle,
             levels: Levels::CONSOLE_AND_GAME,
-            default: Some((system != "PSP").into()),
+            default: Some((!matches!(system, "PSP" | "DC")).into()),
         },
     ];
     if system == "PS" {
@@ -307,7 +311,11 @@ impl Preferences {
                 .get(&option.key)
                 .cloned()
                 .unwrap_or_else(|| value.as_str().unwrap_or(&option.default).into());
-            if core.value(&option.key) != Some(value.as_str()) {
+            // A value the core doesn't offer (any more: Flycast's Per-Pixel alpha sorting on
+            // OpenGL ES 3.1) leaves the core's own choice.
+            if core.value(&option.key) != Some(value.as_str())
+                && option.values.iter().any(|v| v.0 == value)
+            {
                 core.set_option(&option.key, &value)?;
             }
         }

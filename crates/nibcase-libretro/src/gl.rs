@@ -332,9 +332,11 @@ pub(crate) struct Gl {
     frame_fence: *mut c_void,
     /// With `NIBCASE_DEBUG=gl`: where reading frames back goes, logged every 600 frames.
     timing: Option<Timing>,
-    // Kept last: dropped after every function above is done with.
-    _gles: Option<Library>,
-    _lib: Library,
+    // Never unloaded: a core may still call GL when its own library is closed, after its
+    // context has gone (Flycast's static destructors delete its buffers then, which crashed
+    // in an unloaded libGLdispatch). With no context of the core's they do nothing.
+    _gles: Option<std::mem::ManuallyDrop<Library>>,
+    _lib: std::mem::ManuallyDrop<Library>,
 }
 
 impl Gl {
@@ -517,8 +519,8 @@ impl Gl {
                 timing: std::env::var("NIBCASE_DEBUG")
                     .is_ok_and(|d| d.split(',').any(|w| w == "gl"))
                     .then(Timing::default),
-                _gles: gles,
-                _lib: lib,
+                _gles: gles.map(std::mem::ManuallyDrop::new),
+                _lib: std::mem::ManuallyDrop::new(lib),
             })
         }
     }

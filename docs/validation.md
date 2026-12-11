@@ -535,3 +535,84 @@ it; 12.3, 12.4, 12.5 ms with it, every frame then on the panel's refresh (16.68 
 - **Not yet checked:** a Mega-CD disc (no BIOS here), a 32X game and a Pico game;
   RetroAchievements through PicoDrive (its description declares MD and GG, which were
   checked through BlastEm and Gearsystem, not PicoDrive).
+
+## Dreamcast through Flycast (2026-12-11)
+
+Core: Arch Linux ARM's `libretro-flycast` 20261024.003748.ge88b0ced2243-1 (Flycast
+v2.7-90-ge88b0ced2; the package's sha256
+`e95722d937652298bda25ec6a67245fb4f8ed608f11503c79231072601afa06f`, its signature good), taken
+from the mirror and unpacked beside the build, not installed. **Not run on the DS+**: the device
+was off the network. Everything here is from the `rgbuild` VM (aarch64 Arch Linux ARM on Apple
+silicon) on Mesa 26.2.4's llvmpipe, held to the DS+'s OpenGL ES 3.1 with
+`MESA_GLES_VERSION_OVERRIDE=3.1`, with one free program read in place and never committed:
+Artemio Urbina's 240p Test Suite for Dreamcast 2.03 (GPL, a `.cdi`). The times say only that it
+runs; nothing here says how fast the Cortex-A55 and the Mali-G52 play a Dreamcast game.
+
+- **The context it asks for:** `RETRO_HW_CONTEXT_OPENGLES3`, version 3.0, depth and stencil,
+  bottom-left origin, no cached context. nibcase made "OpenGL ES 3.1 Mesa 26.2.4" and the core
+  logged "OpenGL ES version 3.1" and "glBlitFramebuffer test successful".
+- **Frames arrive:** `nibcase-test --bench flycast_libretro.so "Roms/DC/240p Test Suite.cdi"
+  --frames 1800`: `frames=1800 fps=59.82663 size=320x240 video=fa26d35d0a79f111 p50_ms=2.3273
+  p99_ms=8.0124` (the suite's menu is 240p; the picture is its menu, right way up, in its
+  colours). With Internal Resolution 1280x960 the frame is 640 x 480. The player with SDL's
+  dummy drivers (`nibcase --core ... --system DC --frames 600 --screenshot`) draws the same
+  menu fitted to the top panel's 1024 x 768, the bottom panel blank, and exits 0.
+- **Without a BIOS:** "Did not load BIOS, using reios" and the notice "No Dreamcast BIOS in
+  BIOS/ on a card: playing with the core's own. Add dc_boot.bin for the best results". A link to
+  a stand-in `dc_boot.bin` (2 MiB of noise, not a BIOS) in `BIOS/dc/` was read ("Loaded
+  .../dc/dc_boot.bin as bootrom") and the file behind it was unchanged after the run (sha256
+  before and after). No real BIOS was run.
+- **The system folder:** the core made `~/.local/share/nibcase/DC/dc/data/` and
+  `dc/dc_nvmem.bin` there; nothing was written to the cards' side.
+- **Memory card:** before the pad was plugged with all four ports named, no VMU existed at all
+  (no file, no device). With it: "Initialising empty VMU A1" and `T0001.A1.bin` (131,072 bytes)
+  in the game's saves folder. The suite's Controller Test shows "A0: Dreamcast Controller" and
+  the other three ports empty.
+- **Buttons:** the core's descriptors once plugged: `B=A A=B X=Y Y=X L2=L Trigger R2=R Trigger
+  Start=Start` and the D-pad. Scripted presses (`--press Down@300 ... --press B@400`) walk the
+  suite's menus; in its Controller Test a held L2 reads 255 (the core asks for the trigger as
+  an analog button, gets none, and takes the digital L2 as fully down).
+- **States:** a state is 37,781,592 bytes (36 MiB, under the 64 MiB kept). `--state-check` with
+  Threaded Rendering off: "video and audio continuation match". With it on, the core's default:
+  the video matches and the sound is the same samples in frames of other lengths
+  (`audio_samples=16216/14672, first_audio_difference=None`), so the check reports a difference:
+  the emulation thread doesn't stop at the same sample each `retro_run`.
+- **Resume and SIGTERM:** the player sent SIGTERM after 6 s wrote the resume state and exited
+  0; started again it showed the menu it was left on after 20 frames, where a fresh start
+  (`--fresh`) is still booting.
+- **Discs:** an `.m3u` naming the `.cdi` loads its first disc. **Not checked:** `.gdi`, `.chd`
+  and `.cue` images (no free one was at hand; the suite is distributed as a `.cdi`), changing
+  disc in a real two-disc game.
+- **Per-Pixel alpha sorting on OpenGL ES 3.1:** the core logs "Current renderer does not
+  support 'Per-Pixel' Alpha Sorting" and declares its options again without it. Chosen
+  (`--option "reicast_alpha_sorting=per-pixel (accurate)"`), the player used to stop with
+  "invalid value"; now it says "the core no longer offers per-pixel (accurate) for
+  reicast_alpha_sorting: using per-triangle (normal)" and plays. On llvmpipe's 3.2 the choice
+  stays and draws.
+- **Closing the core:** every run ended in a segmentation fault after `retro_deinit`, in
+  `dlclose`: a static destructor of the core's calling `glDeleteBuffers` through a
+  libGLdispatch that nibcase had unloaded with its context. With EGL and GLES left loaded the
+  runs exit 0.
+- **The description:** `nibcase-test --describe`: `[systems] DC`, priority 100, 53 options,
+  Per-Game VMUs defaulting to "VMU A1", no `[achievements]`.
+- **RetroAchievements: not declared.** See [RetroAchievements](retroachievements.md).
+
+**For the DS+, in order** (nothing below was done):
+
+1. `nib battery`; `pgrep dsperate`; take the device lock.
+2. Install `libretro-flycast` (pacman, with `libretro-core-info`, `libglvnd` and `libgomp` if
+   they aren't there), then this branch's `nibcase` and `nibcase-flycast`. The hook should write
+   `/usr/share/dslot/emulators/nibcase-flycast.toml` with `[systems] DC`.
+3. `NIBCASE_DEBUG=frames nibcase-test --bench /usr/lib/libretro/flycast_libretro.so GAME
+   --system DC --frames 3600` with a real game, saves and system folder in `/tmp`: the log should
+   name Panfrost and "OpenGL ES 3.1", and p50 / p99 against 16.7 ms decide whether it is playable
+   at 640x480. `nibcase-test` reads every frame back (about 10 ms a frame on Panfrost at PSP
+   sizes), so judge speed in the player, where frames are copied on the GPU.
+4. In the player from DSlot: the picture fills the top panel at 4:3; Back opens the menu; a
+   state saves and loads; Menu quits and the game resumes; a save made in a game is in
+   `Saves/DC/<game>/<product>.A1.bin` and is there after a restart; L2 / R2 and the stick work.
+5. If it is too slow, try in this order and write down each: Alpha Sorting Per-Strip, Frame
+   Skipping / Auto Skip Frame, Anisotropic Filtering off (the core's default is 4), Mipmapping
+   off, Delay Frame Swapping, then a pinned build of the core for the Cortex-A55 with LTO as
+   PPSSPP's. Never SH4 underclocking by default: RetroAchievements refuses it.
+

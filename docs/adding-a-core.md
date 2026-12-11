@@ -147,5 +147,18 @@ Each of these cost a bug on the device; each now has a test.
   core skips it itself. Never modify a player's file.
 - **Package metadata can be wrong about licences**: read the core's own licence file (Arch Linux
   ARM once listed two non-commercial cores as BSD).
+- **A core may write beside its BIOS**: Flycast keeps the console's flash memory and its data
+  in `<system>/dc/`. Give such a core a system folder of nibcase's with the player's BIOS
+  linked in (`System::bios_folder`); a card's `BIOS/` is only ever read.
+- **A core may wait to hear about every port**: Flycast plugs the first pad's memory card only
+  after `retro_set_controller_port_device` has named all four (`System::ports_to_name`).
+  Look for the save file after the first run.
+- **A core may take a choice away once it has its GL context**: Flycast declares its options
+  again without Per-Pixel sorting on OpenGL ES 3.1. Run the VM's checks with
+  `MESA_GLES_VERSION_OVERRIDE=3.1`: llvmpipe's 3.2 is not the RG DS+'s Panfrost.
+- **A core may call GL as its library closes**: keep EGL loaded (gl.rs), and check the exit
+  code of every run, not only its output.
+- **A threaded core's states** continue with frames of other lengths: `--state-check` wants
+  the core's threading off (Flycast's Threaded Rendering).
 - **Measure a core before making it the default**: `nibcase-test --bench CORE ROM` on the
   device. bsnes ran Donkey Kong Country at ~77 fps headless, too slow to play, and was dropped.
