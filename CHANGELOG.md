@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Save states keep the sound on the Atari 7800 and the SuperGrafx.** After a state was loaded
+  (the resume point too) ProSystem's tone or noise went on from wherever its sound chips stood,
+  and Beetle SuperGrafx's sound stepped and a frame could come out a sample short or long:
+  neither core's state held its sound's whole state. Both cores carry a patch that adds it
+  (`libretro-prosystem` 20260822-2; `libretro-beetle-supergrafx-nibos`, built pinned at the
+  commit of Arch Linux ARM's `libretro-beetle-supergrafx`, whose place it takes as
+  `nibcase-beetle-supergrafx`'s core). States made before still load. Checked in the build
+  machine; not yet on the RG DS+.
+
 ## 0.4.0
 
 - **nibkit 0.6.2** (from 0.4.1): nib-cheevos names the new systems' folders for
