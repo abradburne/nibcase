@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - **Arduboy save states are about 100 KB, not 17 MB** (`libretro-ardens` 0.25.15-2, a second
   patch to the core): the core gave, as a state's size, what one would take had a game
@@ -22,8 +22,6 @@
   CPU now reads the core's RDP command registers 24 bits wide, as the console's are: one patch
   to `libretro-mupen64plus-next-nibos`, 20261124-2 (`packaging/cores/mupen64plus-next`).
   nibcase itself is unchanged.
-
-## 0.4.0
 
 - **nibkit 0.6.2** (from 0.4.1): nib-cheevos names the new systems' folders for
   RetroAchievements (none is declared in `System::achievements` until its placard has been
