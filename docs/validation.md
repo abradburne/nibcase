@@ -1369,6 +1369,13 @@ became 0.4.0).
   12.2 to 13.5 ms a frame on average, with four frames of 1320 over 16.7 ms: full speed.
   The cube test draws its six cubes in colour as before.
   The demo's picture was also seen in the player (two grabs of the top panel, both tunnels).
+- **PC Engine, PC Engine CD and PC-FX** (the two `.so` files of `libretro-beetle-pce-fast-nibos`
+  20261023-1 and `libretro-beetle-pcfx` 20260904-2 beside the installed ones, not installed),
+  `--state-check`: "video and audio continuation match" for `pce-sound.pce` at 1800 frames,
+  the ADPCM test at 120, the CD audio test at 1800 and the PC-FX PSG test at 1801, with the
+  `video=` and `audio=` of the build machine. The installed cores on the same four:
+  "audio_match=false, audio_samples=14744/14742, first_audio_difference=Some(0)" each time.
+  The CD and PC-FX runs had a test program in the firmware's place, not a System Card or BIOS.
 - **Still open:** Cycle1TextureTriangle is yellow alone on Panfrost at frames 120 and 600, with
   20261124-1 and 20261124-2 alike (`video=bd8cde6eea2a66e5` each time, the frame it,
   Cycle1ShadeTriangle and HelloWorldRDP give on softpipe), and in the player: it draws its
