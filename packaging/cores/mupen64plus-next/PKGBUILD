@@ -3,10 +3,14 @@
 # profile, which Panfrost on the RG DS+'s Mali-G52 doesn't make) and, though labelled
 # GPL-2.0-only, holds the Angrylion renderer (MAME licence: non-commercial) and paraLLEl-RSP
 # with GNU Lightning (LGPL-3.0, with GLideN64's GPL version 2). This builds the core for OpenGL
-# ES 3 with GLideN64 alone and the aarch64 recompiler, and leaves both out.
+# ES 3 with GLideN64 alone and the aarch64 recompiler, and leaves both out. One small patch:
+#   0001  the CPU reads the RDP's command registers (DPC_START, DPC_END, DPC_CURRENT) 24 bits
+#         wide, as the console's are. Read back as they were written, a program that sends its
+#         own RDP lists and waits for DPC_CURRENT to reach the end address stopped after its
+#         first list (the N64NICCC demo: a black picture).
 pkgname=libretro-mupen64plus-next-nibos
 pkgver=20261124
-pkgrel=1
+pkgrel=2
 pkgdesc='Mupen64Plus-Next (Nintendo 64) libretro core for nibOS, GLideN64 on OpenGL ES 3 with the aarch64 recompiler'
 arch=(aarch64)
 url='https://github.com/libretro/mupen64plus-libretro-nx'
@@ -15,8 +19,14 @@ depends=(gcc-libs glibc libglvnd)
 makedepends=(git)
 provides=(libretro-mupen64plus-next)
 conflicts=(libretro-mupen64plus-next)
-source=("mupen64plus-libretro-nx::git+https://github.com/libretro/mupen64plus-libretro-nx.git#commit=8623e490a8773fcb6c10f424cebbdb0ac44e88ea")
-sha256sums=('SKIP')
+source=("mupen64plus-libretro-nx::git+https://github.com/libretro/mupen64plus-libretro-nx.git#commit=8623e490a8773fcb6c10f424cebbdb0ac44e88ea"
+        0001-rdp-24-bit-command-registers.patch)
+sha256sums=('SKIP'
+            '6d7e90e41820a66afb35b42f1d7ab23a70caaca80b21e30aa90acd4f15a44b14')
+prepare() {
+    cd "$srcdir/mupen64plus-libretro-nx"
+    patch -Np1 -i "$srcdir/0001-rdp-24-bit-command-registers.patch"
+}
 build() {
     # platform=unix on aarch64 takes the aarch64 recompiler by itself. FORCE_GLES3: GLideN64 for
     # OpenGL ES 3 (libGLESv2), the context nibcase makes. LLE=1 adds cxd4's RSP (CC0), for

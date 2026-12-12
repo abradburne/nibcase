@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Nintendo 64:** a program that sends its own RDP lists and waits on the RDP's `DPC_CURRENT`
+  register no longer stops after its first list (the N64NICCC demo was a black picture). The
+  CPU now reads the core's RDP command registers 24 bits wide, as the console's are: one patch
+  to `libretro-mupen64plus-next-nibos`, 20261124-2 (`packaging/cores/mupen64plus-next`).
+  nibcase itself is unchanged.
+
 ## 0.4.0
 
 - **nibkit 0.6.2** (from 0.4.1): nib-cheevos names the new systems' folders for

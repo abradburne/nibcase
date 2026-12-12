@@ -40,4 +40,14 @@ GLideN64's shaders right, is for the device (`docs/validation.md`).
 - **Saves:** the cart's EEPROM, SRAM and flash RAM, and the first pad's memory pak, are in one
   `.srm` in the game's saves folder (296,960 bytes, always written). States are about 16.8 MB.
 - **Build:** `make platform=unix FORCE_GLES3=1 LLE=1 HAVE_THR_AL=0 HAVE_PARALLEL_RSP=0
-  HAVE_PARALLEL_RDP=0` with `-mcpu=cortex-a55`; the Makefile's own `-O3`. No patches.
+  HAVE_PARALLEL_RDP=0` with `-mcpu=cortex-a55`; the Makefile's own `-O3`.
+- **One patch:** `0001-rdp-24-bit-command-registers.patch` (mupen64plus-core,
+  `device/rcp/rdp/rdp_core.c`). The RDP's command registers, `DPC_START`, `DPC_END` and
+  `DPC_CURRENT`, are 24 bits wide on the console with their low three bits zero; the core gave
+  the CPU back what it had written, a KSEG0 or KSEG1 address (`0x80...`, `0xa0...`), and
+  GLideN64 copies the end into `DPC_CURRENT`. A program that sends its own RDP lists and waits
+  for `DPC_CURRENT` to reach the end address, masked to 24 bits, then waited for ever after
+  its first list: PeterLemon's N64NICCC demo stopped after one triangle, a black picture. The
+  patch masks the three as the CPU reads them; what the renderer, the RSP and a save state
+  hold is as it was, so a state from 20261124-1 loads (and a stopped demo in one goes on).
+  Upstream mupen64plus-core has the same fault (its `master`, December 2026).
