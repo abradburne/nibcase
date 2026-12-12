@@ -53,7 +53,7 @@ index 9eb71a8..21c61bf 100644
    };
    tmpstr[3] = '0' + ch;
 diff --git a/mednafen/pcfx/soundbox.cpp b/mednafen/pcfx/soundbox.cpp
-index 24a66cd..0ac6de4 100644
+index 24a66cd..19f6957 100644
 --- a/mednafen/pcfx/soundbox.cpp
 +++ b/mednafen/pcfx/soundbox.cpp
 @@ -488,12 +488,30 @@ void SoundBox_Reset(const v810_timestamp_t timestamp)
@@ -117,12 +117,13 @@ index 24a66cd..0ac6de4 100644
        SFEND
     };
  
-@@ -524,6 +565,28 @@ int SoundBox_StateAction(StateMem *sm, int load, int data_only)
+@@ -524,6 +565,29 @@ int SoundBox_StateAction(StateMem *sm, int load, int data_only)
  
     if(load)
     {
-+      // An older state leaves the shape zero, which no resampler has.
-+      // Both sides or neither: they must stay in step.
++      // An older state hasn't these names and leaves what was read from
++      // the buffers above, so this puts back what is there. Both sides or
++      // neither: they must stay in step.
 +      if(FXres && sb_state[0].shape[0] == sb_state[1].shape[0] && sb_state[0].shape[1] == sb_state[1].shape[1] &&
 +         sb_state[0].leftover == sb_state[1].leftover && sb_state[0].InputIndex == sb_state[1].InputIndex &&
 +         sb_state[0].InputPhase == sb_state[1].InputPhase)

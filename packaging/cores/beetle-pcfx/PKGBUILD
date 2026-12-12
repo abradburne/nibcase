@@ -17,7 +17,7 @@ makedepends=(git)
 source=("pcfx::git+https://github.com/libretro/beetle-pcfx-libretro.git#commit=c1650bad5fbdcc3c3ccd45e29e3983e1ccf16cff"
         0001-states-keep-the-sound-buffers.patch)
 sha256sums=('SKIP'
-            'e741632d2d4a37cbd9cbb5a112bdd78661e60f0e4a7db02f6028f513ca9578ac')
+            'e6ab9d9bb4c6a9f4068e7d5e9d6e438a4b991bc9917be0aea2f1f73f654b2878')
 prepare() {
     cd "$srcdir/pcfx"
     patch -Np1 -i "$srcdir/0001-states-keep-the-sound-buffers.patch"
