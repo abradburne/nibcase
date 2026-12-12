@@ -5,9 +5,13 @@
 #         followed by the 16 MiB FX flash chip, made anew every time the frontend asked: every
 #         game's battery file was 16 MiB. The core still keeps the FX save data, and the EEPROM,
 #         in its own file in the game's saves folder.
+#   0002  a save state's size is that of a state made now (about 93 KB, and the sectors of an
+#         FX game's save area), not what it would be had the game rewritten all 4096 sectors of
+#         the FX chip: nibcase keeps as many bytes as it is told, and every state was 16.8 MB,
+#         nearly all padding.
 pkgname=libretro-ardens
 pkgver=0.25.15
-pkgrel=1
+pkgrel=2
 pkgdesc='Ardens (Arduboy) libretro core for nibOS'
 arch=(aarch64)
 url='https://github.com/tiberiusbrown/Ardens'
@@ -16,14 +20,17 @@ depends=(gcc-libs)
 makedepends=(git cmake ninja)
 # Tag v0.25.15 (the build reads its version from the tag).
 source=("ardens::git+https://github.com/tiberiusbrown/Ardens.git#commit=5653e15d75e61ce748699bd8f3283deac52c829f"
-        0001-libretro-save-ram-is-the-eeprom.patch)
+        0001-libretro-save-ram-is-the-eeprom.patch
+        0002-libretro-state-size-is-the-state.patch)
 sha256sums=('SKIP'
-            '2959c7e18af0ef8fdb4b5036a9c5455025bf51d8eba47e98160823d785efc06c')
+            '2959c7e18af0ef8fdb4b5036a9c5455025bf51d8eba47e98160823d785efc06c'
+            '7e2eb4cbc6248d336c41f48562b7f221f1de41c0c78492b42409e951cfe43c16')
 prepare() {
     cd "$srcdir/ardens"
     # At the commits Ardens records; SDL and benchmark are the desktop program's.
     git submodule update --init -- deps/miniz deps/fmt
     patch -Np1 -i "$srcdir/0001-libretro-save-ram-is-the-eeprom.patch"
+    patch -Np1 -i "$srcdir/0002-libretro-state-size-is-the-state.patch"
 }
 build() {
     cmake -S "$srcdir/ardens" -B "$srcdir/build" -G Ninja \

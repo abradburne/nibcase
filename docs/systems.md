@@ -648,12 +648,16 @@ buttons. No BIOS. Played by Ardens, which simulates the Arduboy FX too.
 - **Controls:** the D-pad, A and B, the Arduboy's own.
 - **Saves:** the EEPROM (1 KiB) as battery memory, `<game>.srm`; the core also writes the EEPROM
   and an FX game's save data to `ardens_<the game's hash>.save` in the game's saves folder when
-  the game has written either. Save states and the resume point work. **A state is 17 MB**: the
-  core puts the whole 16 MiB FX flash chip in it, for a plain `.hex` too.
-- **The patch** (`0001-libretro-save-ram-is-the-eeprom.patch`): the core gave the frontend, as
+  the game has written either. Save states and the resume point work; a state is about 100 KB
+  (the machine, and the FX sectors the game has written: its save, not the chip).
+- **The patches:** `0001-libretro-save-ram-is-the-eeprom.patch`: the core gave the frontend, as
   save memory, a copy of the EEPROM followed by the whole FX chip (16 MiB), made anew each time
   it was asked. nibcase asks while a game runs and keeps that memory as `.srm`: 16 MiB a game.
   It is now the EEPROM itself, which is also what RetroAchievements maps there.
+  `0002-libretro-state-size-is-the-state.patch`: the core gave, as a state's size, what one
+  would take had the game rewritten every sector of the FX chip, and nibcase keeps as many
+  bytes as it is told: every state was 17 MB, all but 100 KB of it padding. The size is now
+  that of the state (packaging/cores/ardens/README.md).
 - **Why Ardens:** it and Arduous both built and played the three `.hex` games tried the same.
   Ardens (MIT) also plays `.arduboy` packages and FX games, shows greys and keeps saves;
   Arduous (GPL-3.0) loaded no `.arduboy`. Arduous isn't registered.
