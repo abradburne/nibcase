@@ -3,14 +3,21 @@
 # profile, which Panfrost on the RG DS+'s Mali-G52 doesn't make) and, though labelled
 # GPL-2.0-only, holds the Angrylion renderer (MAME licence: non-commercial) and paraLLEl-RSP
 # with GNU Lightning (LGPL-3.0, with GLideN64's GPL version 2). This builds the core for OpenGL
-# ES 3 with GLideN64 alone and the aarch64 recompiler, and leaves both out. One small patch:
+# ES 3 with GLideN64 alone and the aarch64 recompiler, and leaves both out. Three patches, all
+# for programs that send their own lists to the RDP:
 #   0001  the CPU reads the RDP's command registers (DPC_START, DPC_END, DPC_CURRENT) 24 bits
 #         wide, as the console's are. Read back as they were written, a program that sends its
 #         own RDP lists and waits for DPC_CURRENT to reach the end address stopped after its
 #         first list (the N64NICCC demo: a black picture).
+#   0002  GLideN64 reads the picture's size before an RDP list when it has not yet. A list sent
+#         before the first vertical interrupt drew into a buffer that interrupt then removed:
+#         a program that draws once showed its background alone.
+#   0003  GLideN64 builds an RDP triangle from its edges as the RDP walks them. Triangles with
+#         a flat top or bottom lost a part or were not drawn, and thin ones (lines) came out
+#         large.
 pkgname=libretro-mupen64plus-next-nibos
 pkgver=20261124
-pkgrel=2
+pkgrel=3
 pkgdesc='Mupen64Plus-Next (Nintendo 64) libretro core for nibOS, GLideN64 on OpenGL ES 3 with the aarch64 recompiler'
 arch=(aarch64)
 url='https://github.com/libretro/mupen64plus-libretro-nx'
@@ -20,12 +27,18 @@ makedepends=(git)
 provides=(libretro-mupen64plus-next)
 conflicts=(libretro-mupen64plus-next)
 source=("mupen64plus-libretro-nx::git+https://github.com/libretro/mupen64plus-libretro-nx.git#commit=8623e490a8773fcb6c10f424cebbdb0ac44e88ea"
-        0001-rdp-24-bit-command-registers.patch)
+        0001-rdp-24-bit-command-registers.patch
+        0002-rdp-list-before-first-vi.patch
+        0003-rdp-triangle-edges.patch)
 sha256sums=('SKIP'
-            '6d7e90e41820a66afb35b42f1d7ab23a70caaca80b21e30aa90acd4f15a44b14')
+            '6d7e90e41820a66afb35b42f1d7ab23a70caaca80b21e30aa90acd4f15a44b14'
+            'b4f27709985a235ba4a2cd779035a0579195fc209bd270c53213bc21375a7558'
+            '177c1c47180fb2f14e76d9ad26135599f31e4683036bbc05dce7b3cc01e00e72')
 prepare() {
     cd "$srcdir/mupen64plus-libretro-nx"
     patch -Np1 -i "$srcdir/0001-rdp-24-bit-command-registers.patch"
+    patch -Np1 -i "$srcdir/0002-rdp-list-before-first-vi.patch"
+    patch -Np1 -i "$srcdir/0003-rdp-triangle-edges.patch"
 }
 build() {
     # platform=unix on aarch64 takes the aarch64 recompiler by itself. FORCE_GLES3: GLideN64 for

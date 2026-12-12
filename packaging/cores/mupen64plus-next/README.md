@@ -41,7 +41,10 @@ GLideN64's shaders right, is for the device (`docs/validation.md`).
   `.srm` in the game's saves folder (296,960 bytes, always written). States are about 16.8 MB.
 - **Build:** `make platform=unix FORCE_GLES3=1 LLE=1 HAVE_THR_AL=0 HAVE_PARALLEL_RSP=0
   HAVE_PARALLEL_RDP=0` with `-mcpu=cortex-a55`; the Makefile's own `-O3`.
-- **One patch:** `0001-rdp-24-bit-command-registers.patch` (mupen64plus-core,
+- **Three patches**, all for lists sent straight to the RDP. A game run with the default HLE
+  RSP draws through display lists and takes none of these paths; with RSP Plugin `cxd4` its
+  lists go this way too, every triangle through the third patch.
+  `0001-rdp-24-bit-command-registers.patch` (mupen64plus-core,
   `device/rcp/rdp/rdp_core.c`). The RDP's command registers, `DPC_START`, `DPC_END` and
   `DPC_CURRENT`, are 24 bits wide on the console with their low three bits zero; the core gave
   the CPU back what it had written, a KSEG0 or KSEG1 address (`0x80...`, `0xa0...`), and
@@ -51,3 +54,27 @@ GLideN64's shaders right, is for the device (`docs/validation.md`).
   patch masks the three as the CPU reads them; what the renderer, the RSP and a save state
   hold is as it was, so a state from 20261124-1 loads (and a stopped demo in one goes on).
   Upstream mupen64plus-core has the same fault (its `master`, December 2026).
+  `0002-rdp-list-before-first-vi.patch` (GLideN64, `RDP.cpp`): GLideN64 reads the picture's
+  size from the VI registers at a vertical interrupt or before a display list, not before a
+  list sent straight to the RDP. A list sent before the first interrupt found the width 0 and
+  the window's scale 0; its frame buffer was made at scale 1, and the first interrupt's
+  `VI_UpdateSize` removed it as a buffer of the old width. What was shown from then on was
+  RDRAM, which held the program's fill and nothing drawn after it: PeterLemon's
+  Cycle1ShadeTriangle, Cycle1TextureTriangle and HelloWorldRDP, which draw one picture and
+  stop, were their yellow background alone. The patch reads the size before such a list when
+  it is still unread. Programs that draw every frame were not affected: their later buffers
+  were made right.
+  `0003-rdp-triangle-edges.patch` (GLideN64, `gDP.cpp`, `LLETriangle::draw`): an RDP triangle
+  is three edges, the major and middle ones given at YH and the low one at YM. GLideN64 took
+  the corners to be where the edges cross, which they need not be: with 0002 alone, triangles
+  with a flat top or bottom lost a part or were missing, and a line (a thin triangle) became a
+  large one. The patch builds the two trapezoids the RDP walks, from YH (where rasterising
+  begins; XH and XM are given at the top of that scanline) to YM and from YM to YL, and stops
+  a trapezoid where its edge crosses the major one. The old code is kept for a textured
+  triangle in perspective whose W reaches zero, which it cuts there; no test sends one. No
+  game was run with `cxd4` on either build. It stands alone: without it the three programs
+  draw, with some triangles wrong.
+- **Raw RDP lists that still draw wrong** (PeterLemon's tests, `docs/validation.md`):
+  triangles in fill and copy mode (the console's own oddities there aren't GLideN64's),
+  Z-buffered fill triangles, 1-cycle rectangles (textured and filled), YUV textures, and
+  HelloWorldRDP's 32-bit version.

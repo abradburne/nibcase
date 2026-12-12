@@ -43,6 +43,13 @@
   to `libretro-mupen64plus-next-nibos`, 20261124-2 (`packaging/cores/mupen64plus-next`).
   nibcase itself is unchanged.
 
+- **Nintendo 64:** a program that sends one RDP list before the first vertical interrupt and
+  then stops no longer shows its background alone (three of PeterLemon's tests were yellow
+  and nothing else), and raw RDP triangles with a flat top or bottom, and lines, have their
+  right shape. Two patches to GLideN64 in `libretro-mupen64plus-next-nibos`, 20261124-3.
+  Games run with the default HLE RSP don't take these paths; with RSP Plugin `cxd4` their
+  triangles do, and none was run. nibcase itself is unchanged.
+
 - **nibkit 0.6.2** (from 0.4.1): nib-cheevos names the new systems' folders for
   RetroAchievements (none is declared in `System::achievements` until its placard has been
   seen on the device), and the pause menu sets nibkit 0.5's `Menu::reading` off.
