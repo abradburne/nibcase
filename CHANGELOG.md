@@ -15,7 +15,7 @@
   (`libretro-prosystem` 20260822-2; `libretro-beetle-supergrafx-nibos`, built pinned at the
   commit of Arch Linux ARM's `libretro-beetle-supergrafx`, whose place it takes as
   `nibcase-beetle-supergrafx`'s core). States made before still load. Checked in the build
-  machine; not yet on the RG DS+.
+  machine and on the RG DS+.
 
 - **Nintendo 64:** a program that sends its own RDP lists and waits on the RDP's `DPC_CURRENT`
   register no longer stops after its first list (the N64NICCC demo was a black picture). The

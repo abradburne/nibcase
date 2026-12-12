@@ -1196,7 +1196,7 @@ budget is 16.7 ms. Headless is `nibcase-test --bench CORE ROM --frames 1800`; th
 | Vectrex | vecx | 8.2 ms in software; 33 ms on the GPU headless | about 5 ms on the GPU, 10 ms in software | not run |
 | SuperGrafx | Beetle SuperGrafx | 2.9 ms | not run | matches at 600 frames, **fails at 1800** |
 | Dreamcast | Flycast | 8.5 ms (p99 100 ms); 12.4 ms with threaded rendering off | about 3 ms (a 2D test disc, the core's own BIOS) | matches with threaded rendering off |
-| Nintendo 64 | Mupen64Plus-Next | 28.9 ms (N64NICCC, headless) | 12 ms (a cube test), 8 ms (N64NICCC), 4 ms (a texture test) | matches (N64NICCC) |
+| Nintendo 64 | Mupen64Plus-Next | 28.9 ms (N64NICCC, headless) | 12 ms (a cube test), 12.6 ms (N64NICCC, drawing, with 20261124-2; 8 ms was the stopped demo), 4 ms (a texture test) | matches (N64NICCC) |
 | PICO-8 | FAKE-08 | 1.5 ms | 3.6 ms | none (states are off) |
 | TIC-80 | TIC-80 | 2.3 ms | 6.1 ms | none (states are off) |
 | WASM-4 | WASM-4 | 1.2 ms | 11.7 ms (Antcopter) | matches (2048) |
@@ -1346,3 +1346,29 @@ table above were the cores', not the check's, which is unchanged; each core now 
   music, none of which its state holds (the patch's README); the SuperGrafx core's CD sound,
   which nibcase doesn't use. Beetle PCE Fast and Beetle PC-FX, Arch Linux ARM's and the pinned
   build, have the same sound buffers and are as they were.
+
+## The three core fixes on the RG DS+ (2026-12-12)
+
+Each patched core was run on the device (nibOS 1.0.0-beta5, nibcase 0.3.2-5 from the tree that
+became 0.4.0).
+
+- **Arduboy, `libretro-ardens` 0.25.15-2** (installed): ArduChess started from DSlot
+  (`dslot --launch`), left with Menu after seven seconds, three times. With 0.25.15-1 the
+  resume state was 16,879,150 bytes and the quit took 5.5 s to the card's sync; 0.25.15-2
+  loaded that state, wrote one of 101,935 bytes, and its next quit took 3.5 s. Exit 0 each
+  time. Not looked at: that the board on screen was the one left.
+- **Atari 7800 and SuperGrafx** (the two `.so` files beside the installed ones, not
+  installed), `nibcase-test --bench CORE GAME --frames N --state-check`: "video and audio
+  continuation match" for `Smoke.a78` and `SmokePokey.a78` at 1800 frames, `sgx_test.sgx` at
+  1800 and 3600, `pce-sound.sgx` at 1800, with the `video=` and `audio=` of the build
+  machine. The installed cores on the same files: `SmokePokey.a78` and `pce-sound.sgx` both
+  "audio_match=false, first_audio_difference=Some(0)".
+- **Nintendo 64, `libretro-mupen64plus-next-nibos` 20261124-2** (installed): N64NICCC
+  headless draws the blue tunnel at frame 120, the green one at 720 and the Oxygene logo at
+  1680, state-check matching each time. In the player, started from DSlot, the core takes
+  12.2 to 13.5 ms a frame on average, with four frames of 1320 over 16.7 ms: full speed.
+  The cube test draws its six cubes in colour as before.
+- **Still open:** Cycle1TextureTriangle's frame 120 is yellow alone on Panfrost too
+  (`video=bd8cde6eea2a66e5`, the frame Cycle1ShadeTriangle and HelloWorldRDP also give on
+  softpipe, with either build of the core), so those three programs draw their background and
+  nothing on it. Not looked into.
