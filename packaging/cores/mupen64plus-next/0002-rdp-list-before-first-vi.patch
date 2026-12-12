@@ -1,0 +1,30 @@
+diff --git a/GLideN64/src/RDP.cpp b/GLideN64/src/RDP.cpp
+index 4a1bebf1..7f78614e 100644
+--- a/GLideN64/src/RDP.cpp
++++ b/GLideN64/src/RDP.cpp
+@@ -10,6 +10,7 @@
+ #include "Config.h"
+ #include "DebugDump.h"
+ #include "DisplayWindow.h"
++#include "VI.h"
+ 
+ void RDP_Unknown( u32 w0, u32 w1 )
+ {
+@@ -582,6 +583,17 @@ void RDP_ProcessRDPList()
+ 
+ 	RSP.LLE = true;
+ 
++	// nibOS: a list sent before the first vertical interrupt found the picture's size not yet
++	// read (VI.width 0, the window's scale 0). Its frame buffer was made at scale 1, and
++	// VI_UpdateSize, called from the first interrupt, removed it as a buffer of the old width,
++	// so a program that draws one picture and stops showed only what its fill had written to
++	// RDRAM. RSP_ProcessDList reads the size before a display list; do it here for a list
++	// sent straight to the RDP.
++	if (VI.width == 0 || VI.height == 0) {
++		VI_UpdateSize();
++		dwnd().updateScale();
++	}
++
+ 	// load command data
+ 	for (u32 i = 0; i < length; i += 4) {
+ 		RDP.cmd_data[RDP.cmd_ptr] = READ_RDP_DATA(dp_current + i);
