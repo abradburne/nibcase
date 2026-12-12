@@ -1,0 +1,89 @@
+diff --git a/src/libretro_core/libretro_impl.cpp b/src/libretro_core/libretro_impl.cpp
+index 05c5cb8..7e9a9d4 100644
+--- a/src/libretro_core/libretro_impl.cpp
++++ b/src/libretro_core/libretro_impl.cpp
+@@ -6,6 +6,7 @@
+ #include <algorithm>
+ #include <fstream>
+ #include <memory>
++#include <ostream>
+ #include <sstream>
+ #include <string>
+ #include <vector>
+@@ -262,19 +263,72 @@ void retro_run()
+     }
+ }
+ 
++// nibOS: counts the bytes of a state without keeping them.
++struct counting_streambuf : std::streambuf
++{
++    size_t bytes = 0;
++    std::streamsize xsputn(char const*, std::streamsize n) override
++    {
++        bytes += (size_t)n;
++        return n;
++    }
++    int_type overflow(int_type c = traits_type::eof()) override
++    {
++        if(!traits_type::eq_int_type(c, traits_type::eof())) ++bytes;
++        return traits_type::not_eof(c);
++    }
++};
++
++// What a state made now takes; 0 if it can't be made.
++static size_t savestate_bytes()
++{
++    counting_streambuf count;
++    std::ostream s(&count);
++    if(!arduboy->save_savestate(s).empty()) return 0;
++    return count.bytes;
++}
++
+ size_t retro_serialize_size()
+ {
+-    static size_t size = size_t(-1);
+-    if(size == size_t(-1))
++    // nibOS: the size of a state made now, not what one would take had the game rewritten
++    // every one of the FX chip's 4096 sectors (16.8 MB, which a frontend that keeps as many
++    // bytes as it is told wrote out for every state, nearly all of it padding: a state holds
++    // only the sectors a game has written, never the chip). Room is kept for the sectors of
++    // the game's own FX save area that it hasn't written yet, so the size stays the same as
++    // long as it writes only there. A game that writes anywhere else on the chip makes the
++    // size grow by 4 KiB a sector, which libretro doesn't allow for: a frontend must ask
++    // again before each state rather than once.
++    size_t size = savestate_bytes();
++    if(size == 0) return 0;
++    auto const& fx = arduboy->peripherals.fx;
++    if(!arduboy->program_state.flashcart_loaded)
++    {
++        size_t save_sectors = std::min<size_t>(
++            (arduboy->program_state.fxsave.size() + fx.SECTOR_BYTES - 1) / fx.SECTOR_BYTES,
++            fx.NUM_SECTORS);
++        for(size_t i = fx.NUM_SECTORS - save_sectors; i < fx.NUM_SECTORS; ++i)
++            if(!fx.sectors_modified_data[i]) size += fx.SECTOR_BYTES;
++    }
++    static size_t logged = 0;
++    if(size != logged)
+     {
+-        size = arduboy->max_savestate_size();
+-        func_log(RETRO_LOG_INFO, "Calculated serialize size: %u\n", (unsigned)size);
++        logged = size;
++        func_log(RETRO_LOG_INFO, "Serialize size: %u\n", (unsigned)size);
+     }
+     return size;
+ }
+ 
+ bool retro_serialize(void* data, size_t size)
+ {
++    // nibOS: the stream stops at the end of the buffer without a word; a state cut short
++    // must not pass for a whole one.
++    size_t needed = savestate_bytes();
++    if(needed == 0 || needed > size)
++    {
++        func_log(RETRO_LOG_ERROR, "Error during serialize: %u bytes given, %u needed\n",
++            (unsigned)size, (unsigned)needed);
++        return false;
++    }
+     absim::ostrstream s((char*)data, (std::streamsize)size);
+     std::string err = arduboy->save_savestate(s);
+     if(err.empty()) return true;

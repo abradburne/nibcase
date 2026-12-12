@@ -31,7 +31,7 @@ the details. Costs are the core's per frame on the RG DS+ (p99), headless.
 | PICO-8 (FAKE-08) | eight free carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, a long game |
 | TIC-80 | TIC-80's own demo carts, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, the stick as the mouse, a placard (needs nibkit) |
 | WASM-4 | eight carts from WASM-4's own archive, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, a placard (needs nibkit) |
-| Arduboy (Ardens) | six free games from Ardens' own tests, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, how long a 17 MB state takes to write, a placard (needs nibkit) |
+| Arduboy (Ardens) | six free games from Ardens' own tests, on the build machine only | not run on the DS+ yet: registered, built, played headless in the VM | everything on the device: the cost a frame, the panel, sound, how long a quit takes now that a state is 100 KB (it was 17 MB), a placard (needs nibkit) |
 
 ## The first SNES release, 2026-10-20
 
@@ -1120,6 +1120,65 @@ frame's cost is given.
 - **Not checked:** anything on the device; sound by ear; a save across two runs; how long the
   17 MB resume state takes to write to a card.
 
+### Arduboy: small states (2026-12-12)
+
+`libretro-ardens` 0.25.15-2, the core with its second patch
+(`0002-libretro-state-size-is-the-state.patch`). Built and run in the aarch64 build machine
+only: **nothing here was run on the RG DS+**, and no quit was timed on a card.
+
+- **What it was:** a state never held the FX chip, only the sectors a game has written. The
+  core gave as a state's size what one would take with all 4096 sectors written, and nibcase
+  writes as many bytes as it is told: of ArduGolf's 16,875,914-byte resume state, the last
+  byte that isn't zero is the 98,693rd.
+- **Sizes** (the core's state, then the `.auto.state` file with its picture, after some 600
+  frames in the player):
+
+  | Game | Before: state | Before: file | After: state | After: file |
+  |---|---|---|---|---|
+  | ArduGolf (`.hex`) | 16,870,169 | 16,875,914 | 92,954 | 98,700 |
+  | ArduGolf FX (`.arduboy`, 8 KiB FX save) | 16,841,510 | 16,847,255 | 101,166 | 106,912 |
+  | Summer Camp (`.arduboy`, FX save of one sector) | 16,747,279 | 16,769,212 | 97,070 | 119,003 |
+
+  ArduChess and the racing game: 92,954; Dazzle Dash 97,070; Return of the Ardu 97,077. Every
+  `.arduboy` among the free games has FX data, so one without was made for this: ArduGolf's
+  program alone, zipped with an `info.json` (not committed): 92,969.
+- **State check** (`nibcase-test --bench ardens_libretro.so GAME --system ARDUBOY --frames 1800
+  --state-check`): all eight print `state-check: video and audio continuation match`, with
+  the pictures and sound of the build before, e.g. ArduGolf `video=6b06a7683a499678
+  audio=b6ee0c5f44f741f5`, ArduGolf FX `video=6b06a7683a499678 audio=32c7b4e96ef10555`,
+  Summer Camp `video=832da34aad53530e audio=b2b11c097f077125`.
+- **After an FX save was written** (buttons pressed at random for 7,200 frames until the game
+  wrote its FX save: ArduGolf FX both its sectors, Summer Camp its one, three times): the
+  check matches for both, and the size didn't move (101,166 and 97,070): the room for the save
+  area was already counted.
+- **Across two runs:** in the player, 600 frames and quit, then a second run of one frame
+  shows the picture of frame 601 of a run straight through, and a third that of frame 602
+  (ArduGolf, ArduGolf FX), not the first frame's. With a small program that drives the core
+  alone: Summer Camp, a state made at frame 2,000 after two FX saves, loaded before the first
+  frame of a new process with the same saves folder, gives the pictures of the first run at
+  frames 2,200, 2,400 and 2,599; ArduGolf FX the same from frame 3,600.
+- **States of the build before:** a 17 MB resume state made with 0.25.15-1 is resumed by
+  0.25.15-2 in the player (ArduGolf and ArduGolf FX: the picture is that of the frame after,
+  not a first frame's), and the quit that follows writes the small one. Summer Camp's picture
+  is still at that point, so with the core alone: a 16,747,279-byte state made by 0.25.15-1
+  at frame 2,000, loaded by 0.25.15-2 in a new process, gives the first run's pictures at
+  frames 2,200, 2,400 and 2,599. The state's bytes didn't change, only the padding went:
+  nothing needs clearing. A state in a slot stays 17 MB until saved over.
+- **A buffer too small** is refused (`Error during serialize: 92967 bytes given, 92974
+  needed`); before, the state was cut short without a word.
+- **Found, not changed:** loading a state doesn't put the FX chip back. Summer Camp, one
+  process (a build of the patched core that prints a hash of the chip): FX save, state, a
+  second FX save, load the state: the chip still holds the second save (the state's own list
+  of written sectors goes back, the chip doesn't), and when the game then saves again its
+  write lands on that newer chip, which ends up as in neither run. The pictures matched all
+  the same; what it does to a game's save wasn't looked into. The patch doesn't touch
+  loading, and the build before has the same code there (not run to show it).
+- **Checks:** `make check` passes.
+- **Not checked:** anything on the device, the time a quit takes there above all; a game that
+  writes the FX chip outside its save area (none among the free ones: the size would grow by
+  4 KiB a sector, and nibcase asks it before each state); a state made by 0.25.15-2 given to
+  0.25.15-1; what a state loaded over a newer FX save does to that save.
+
 ## The new systems on the RG DS+ (2026-12-11 and 12)
 
 Run on the device (nibOS's dev card, Mali-G52 through Panfrost, Mesa 26.3.1) from the packages
@@ -1159,7 +1218,8 @@ budget is 16.7 ms. Headless is `nibcase-test --bench CORE ROM --frames 1800`; th
   `Saves/<system>/<game>/`). Back opened the pause menu on the TIC-80 and Nintendo 64 games,
   with the system's own tab.
 - **Arduboy:** every resume state is about 17 MB; how long that takes to write on a slow card
-  wasn't timed.
+  wasn't timed. (Since `libretro-ardens` 0.25.15-2 a state is about 100 KB: "Arduboy: small
+  states", below the Arduboy section.)
 
 ### Saturn: too slow, held back
 

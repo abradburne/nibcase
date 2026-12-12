@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Arduboy save states are about 100 KB, not 17 MB** (`libretro-ardens` 0.25.15-2, a second
+  patch to the core): the core gave, as a state's size, what one would take had a game
+  rewritten the whole FX flash chip, and nibcase wrote that many bytes at every quit, nearly
+  all zeros. States made by the build before still load; the resume point shrinks at the next
+  quit, a slot when it is saved over. nibcase itself is unchanged.
+
 ## 0.4.0
 
 - **nibkit 0.6.2** (from 0.4.1): nib-cheevos names the new systems' folders for
