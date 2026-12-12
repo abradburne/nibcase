@@ -1435,6 +1435,10 @@ became 0.4.0).
   resume state was 16,879,150 bytes and the quit took 5.5 s to the card's sync; 0.25.15-2
   loaded that state, wrote one of 101,935 bytes, and its next quit took 3.5 s. Exit 0 each
   time. Not looked at: that the board on screen was the one left.
+  `libretro-ardens` 0.25.15-3 (installed after it): the same game resumed from the -2 state
+  and from its own, exit 0 both times, the resume state 97,742 bytes; the first quit after
+  the install took 7.0 s, the next 2.7 s. The FX chip's return on a state load needs presses
+  in a game that saves and wasn't run here.
 - **Atari 7800 and SuperGrafx** (the two `.so` files beside the installed ones, not
   installed), `nibcase-test --bench CORE GAME --frames N --state-check`: "video and audio
   continuation match" for `Smoke.a78` and `SmokePokey.a78` at 1800 frames, `sgx_test.sgx` at
