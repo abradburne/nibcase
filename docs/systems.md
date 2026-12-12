@@ -37,7 +37,7 @@ game (the Atari 2600 aside); disc systems never do.
 | PICO-8 | `PICO8` | `.p8.png` `.p8` | FAKE-08 | MIT | `libretro-fake08`, pinned 814991a, two patches |
 | TIC-80 | `TIC80` | `.tic` | TIC-80 | MIT | `libretro-tic80`, pinned v1.4.1 (b3dbd59), one patch |
 | WASM-4 | `WASM4` | `.wasm` | WASM-4 (with wasm3) | ISC; wasm3 MIT | `libretro-wasm4`, pinned a79314d |
-| Arduboy | `ARDUBOY` | `.hex` `.arduboy` | Ardens | MIT | `libretro-ardens`, pinned v0.25.15 (5653e15), one patch |
+| Arduboy | `ARDUBOY` | `.hex` `.arduboy` | Ardens | MIT | `libretro-ardens`, pinned v0.25.15 (5653e15), three patches |
 | Arcade | `ARCADE` | a set: `.zip` `.7z` | FinalBurn Neo | **Non-commercial** (FB Neo licence) | `libretro-fbneo`, pinned d15071a |
 | Virtual Boy | `VB` | `.vb` `.vboy` | Beetle VB | GPL-2.0 | `libretro-beetle-vb`, pinned 3d8052c |
 | Pokémon Mini | `POKE` | `.min` | PokeMini | GPL-3.0 | `libretro-pokemini`, pinned 132111b |
@@ -653,7 +653,10 @@ buttons. No BIOS. Played by Ardens, which simulates the Arduboy FX too.
 - **Saves:** the EEPROM (1 KiB) as battery memory, `<game>.srm`; the core also writes the EEPROM
   and an FX game's save data to `ardens_<the game's hash>.save` in the game's saves folder when
   the game has written either. Save states and the resume point work; a state is about 100 KB
-  (the machine, and the FX sectors the game has written: its save, not the chip).
+  (the machine, and the FX sectors the game has written: its save, not the chip). Loading a
+  state puts the game's save back as the state has it, EEPROM and FX save, and the save files
+  follow, as with the other cores' battery saves: a state from a slot, or a resume point older
+  than the save files, takes the save back to its own.
 - **The patches:** `0001-libretro-save-ram-is-the-eeprom.patch`: the core gave the frontend, as
   save memory, a copy of the EEPROM followed by the whole FX chip (16 MiB), made anew each time
   it was asked. nibcase asks while a game runs and keeps that memory as `.srm`: 16 MiB a game.
@@ -661,7 +664,10 @@ buttons. No BIOS. Played by Ardens, which simulates the Arduboy FX too.
   `0002-libretro-state-size-is-the-state.patch`: the core gave, as a state's size, what one
   would take had the game rewritten every sector of the FX chip, and nibcase keeps as many
   bytes as it is told: every state was 17 MB, all but 100 KB of it padding. The size is now
-  that of the state (packaging/cores/ardens/README.md).
+  that of the state. `0003-libretro-state-load-restores-the-fx-chip.patch`: loading a state
+  left the FX chip as it was, so a later FX save stayed, and a state loaded over an older save
+  file had its save nowhere. A load now rebuilds the chip from the state, and states list the
+  whole FX save (packaging/cores/ardens/README.md).
 - **Why Ardens:** it and Arduous both built and played the three `.hex` games tried the same.
   Ardens (MIT) also plays `.arduboy` packages and FX games, shows greys and keeps saves;
   Arduous (GPL-3.0) loaded no `.arduboy`. Arduous isn't registered.

@@ -9,9 +9,14 @@
 #         FX game's save area), not what it would be had the game rewritten all 4096 sectors of
 #         the FX chip: nibcase keeps as many bytes as it is told, and every state was 16.8 MB,
 #         nearly all padding.
+#   0003  loading a state puts the FX chip back as the state has it (the game's own FX data,
+#         then the sectors the state lists), and the core's save file follows. The core read
+#         back the list and left the chip alone: a save made after the state stayed, and a
+#         state loaded over an older or missing save file had its save nowhere. States now
+#         list the sectors the save file put on the chip too, and are marked as doing so.
 pkgname=libretro-ardens
 pkgver=0.25.15
-pkgrel=2
+pkgrel=3
 pkgdesc='Ardens (Arduboy) libretro core for nibOS'
 arch=(aarch64)
 url='https://github.com/tiberiusbrown/Ardens'
@@ -21,16 +26,19 @@ makedepends=(git cmake ninja)
 # Tag v0.25.15 (the build reads its version from the tag).
 source=("ardens::git+https://github.com/tiberiusbrown/Ardens.git#commit=5653e15d75e61ce748699bd8f3283deac52c829f"
         0001-libretro-save-ram-is-the-eeprom.patch
-        0002-libretro-state-size-is-the-state.patch)
+        0002-libretro-state-size-is-the-state.patch
+        0003-libretro-state-load-restores-the-fx-chip.patch)
 sha256sums=('SKIP'
             '2959c7e18af0ef8fdb4b5036a9c5455025bf51d8eba47e98160823d785efc06c'
-            '7e2eb4cbc6248d336c41f48562b7f221f1de41c0c78492b42409e951cfe43c16')
+            '7e2eb4cbc6248d336c41f48562b7f221f1de41c0c78492b42409e951cfe43c16'
+            '8d81e652f996f518c6348d37dc9de221de228d7fa08d1a798c62d7fee43a4ddc')
 prepare() {
     cd "$srcdir/ardens"
     # At the commits Ardens records; SDL and benchmark are the desktop program's.
     git submodule update --init -- deps/miniz deps/fmt
     patch -Np1 -i "$srcdir/0001-libretro-save-ram-is-the-eeprom.patch"
     patch -Np1 -i "$srcdir/0002-libretro-state-size-is-the-state.patch"
+    patch -Np1 -i "$srcdir/0003-libretro-state-load-restores-the-fx-chip.patch"
 }
 build() {
     cmake -S "$srcdir/ardens" -B "$srcdir/build" -G Ninja \
