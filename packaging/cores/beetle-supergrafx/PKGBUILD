@@ -1,0 +1,36 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# NEC PC Engine SuperGrafx. GPL-2.0 (COPYING). The commit Arch Linux ARM's
+# libretro-beetle-supergrafx 20261006 is built from, with one patch, which is why this is
+# built here and takes that package's place:
+#   0001  a save state keeps where the two sound buffers stand between frames (the fraction
+#         of a sample left over, the high-pass filter's sum, the steps still to be read) and
+#         each PSG channel's last level. Without them a loaded game's sound wasn't the saved
+#         one's, and a frame could come out one sample longer or shorter. A state loaded
+#         before the first frame waits for the buffers to be made. States made before still
+#         load, and ones made now load in the unpatched core.
+pkgname=libretro-beetle-supergrafx-nibos
+pkgver=20261006
+pkgrel=1
+pkgdesc='Beetle SuperGrafx (PC Engine SuperGrafx) libretro core for nibOS, its save states holding the sound'
+arch=(aarch64)
+url='https://github.com/libretro/beetle-supergrafx-libretro'
+license=(GPL-2.0-only)
+depends=(gcc-libs)
+makedepends=(git)
+provides=(libretro-beetle-supergrafx)
+conflicts=(libretro-beetle-supergrafx)
+source=("supergrafx::git+https://github.com/libretro/beetle-supergrafx-libretro.git#commit=9c11dcd213a79d57d2c86313971631af801f2cdc"
+        0001-states-keep-the-sound-buffers.patch)
+sha256sums=('SKIP'
+            '21f4a49966a151db1fac65958b8c044716c351254d7f4fa9b9e77f2abb04194a')
+prepare() {
+    cd "$srcdir/supergrafx"
+    patch -Np1 -i "$srcdir/0001-states-keep-the-sound-buffers.patch"
+}
+build() {
+    make -C "$srcdir/supergrafx" platform=unix CC='gcc -mcpu=cortex-a55' CXX='g++ -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/supergrafx/mednafen_supergrafx_libretro.so" "$pkgdir/usr/lib/libretro/mednafen_supergrafx_libretro.so"
+    install -Dm644 "$srcdir/supergrafx/COPYING" "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

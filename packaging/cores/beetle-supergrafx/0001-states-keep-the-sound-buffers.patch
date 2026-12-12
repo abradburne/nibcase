@@ -1,0 +1,123 @@
+diff --git a/mednafen/pce_fast/pce.cpp b/mednafen/pce_fast/pce.cpp
+index 392ee7d..4289d36 100644
+--- a/mednafen/pce_fast/pce.cpp
++++ b/mednafen/pce_fast/pce.cpp
+@@ -50,6 +50,49 @@ extern ArcadeCard *arcade_card; // Bah, lousy globals.
+ 
+ static Blip_Buffer *sbuf = NULL; //[2];
+ 
++// Where the two sound buffers stand between frames, as a save state keeps it: the fraction
++// of an output sample left over, the high-pass filter's sum, and the ends of the steps
++// already drawn that the next frame's samples are still to be read from. Without them a
++// loaded game's sound was not the saved one's, and a frame could come out a sample longer
++// or shorter.
++struct SoundBufState
++{
++ uint64 offset[2];
++ int32 accum[2];
++ int32 tail[2][blip_buffer_extra_];
++};
++
++// A state loaded before the first frame finds no buffers yet (the first frame makes and
++// clears them): what it held waits here for them.
++static SoundBufState sb_waiting;
++static bool sb_is_waiting = false;
++
++static void SoundBufGet(SoundBufState &s)
++{
++ memset(&s, 0, sizeof(s));
++ for(int y = 0; y < 2; y++)
++ {
++  if(!sbuf[y].buffer_)
++   continue;
++  s.offset[y] = sbuf[y].offset_;
++  s.accum[y] = sbuf[y].reader_accum_;
++  memcpy(s.tail[y], sbuf[y].buffer_, sizeof(s.tail[y]));
++ }
++}
++
++static void SoundBufPut(const SoundBufState &s)
++{
++ for(int y = 0; y < 2; y++)
++ {
++  // Between frames every whole sample has been read: only a fraction may be left.
++  if(!sbuf[y].buffer_ || (s.offset[y] >> BLIP_BUFFER_ACCURACY))
++   continue;
++  sbuf[y].offset_ = s.offset[y];
++  sbuf[y].reader_accum_ = s.accum[y];
++  memcpy(sbuf[y].buffer_, s.tail[y], sizeof(s.tail[y]));
++ }
++}
++
+ bool PCE_ACEnabled;
+ 
+ bool IsSGX = false;
+@@ -271,6 +314,7 @@ static void LoadCommonPre(void)
+  MDFNMP_Init(1024, (1 << 21) / 1024);
+ 
+  sbuf = new Blip_Buffer[2];
++ sb_is_waiting = false;
+ }
+ 
+ static void LoadCommon(void)
+@@ -543,7 +587,10 @@ void Emulate(EmulateSpecStruct *espec)
+    sbuf[y].clock_rate((long)(PCE_MASTER_CLOCK / 3));
+    sbuf[y].bass_freq(10);
+   }
++  if(sb_is_waiting)
++   SoundBufPut(sb_waiting);
+  }
++ sb_is_waiting = false;
+  VDC_RunFrame(espec, false);
+ 
+  if(PCE_IsCD)
+@@ -574,16 +621,36 @@ void Emulate(EmulateSpecStruct *espec)
+ 
+ int StateAction(void *data, int load, int data_only)
+ {
++ // A state made before the sound buffers were kept hasn't these names, and leaves the
++ // buffers as they are.
++ SoundBufState sb;
++ SoundBufGet(sb);
++
+  SFORMAT StateRegs[] =
+  {
+   SFARRAY(BaseRAM, IsSGX? 32768 : 8192),
+   SFVAR(PCEIODataBuffer),
++  SFARRAY64N(sb.offset, 2, "sbuf_offset"),
++  SFARRAY32N(sb.accum, 2, "sbuf_accum"),
++  SFARRAY32N(sb.tail[0], blip_buffer_extra_, "sbuf_tail0"),
++  SFARRAY32N(sb.tail[1], blip_buffer_extra_, "sbuf_tail1"),
+   SFEND
+  };
+  StateMem *sm = (StateMem*)data;
+ 
+  int ret = MDFNSS_StateAction(sm, load, data_only, StateRegs, "MAIN", false);
+ 
++ if(load)
++ {
++  if(sbuf[0].buffer_)
++   SoundBufPut(sb);
++  else
++  {
++   sb_waiting = sb;
++   sb_is_waiting = true;
++  }
++ }
++
+  ret &= HuC6280_StateAction(sm, load, data_only);
+  ret &= VDC_StateAction(sm, load, data_only);
+  ret &= psg->StateAction(sm, load, data_only);
+diff --git a/mednafen/pce_fast/psg.cpp b/mednafen/pce_fast/psg.cpp
+index 786d2a7..cbf375d 100644
+--- a/mednafen/pce_fast/psg.cpp
++++ b/mednafen/pce_fast/psg.cpp
+@@ -585,6 +585,8 @@ int PCEFast_PSG::StateAction(StateMem *sm, int load, int data_only)
+    SFVARN(pt->noisecount, "noisecount"),
+    SFVARN(pt->lfsr, "lfsr"),
+    SFARRAY32N(pt->vl, 2, "vl"), // TODO
++   // The level the channel last put into the sound buffers: its next step is drawn from it.
++   SFARRAY32N(pt->blip_prev_samp, 2, "blip_prev_samp"),
+    SFEND
+   };
+   tmpstr[3] = '0' + ch;
