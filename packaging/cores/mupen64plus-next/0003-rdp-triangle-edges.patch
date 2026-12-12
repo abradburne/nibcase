@@ -1,0 +1,120 @@
+diff --git a/GLideN64/src/gDP.cpp b/GLideN64/src/gDP.cpp
+index adf9d4aa..ee4ac057 100644
+--- a/GLideN64/src/gDP.cpp
++++ b/GLideN64/src/gDP.cpp
+@@ -1093,6 +1093,8 @@ void LLETriangle::draw(bool _shade, bool _texture, bool _zbuffer, u32 * _pData)
+ 	const int dxhdy = SIGN(pDataSigned[5], 30);
+ 	const int dxmdy = SIGN(pDataSigned[7], 30);
+ 
++	// nibOS: where rasterising begins; XH and XM are given at this scanline's top, below.
++	const f32 yStartf = f32(yh);
+ 	yh &= ~3;
+ 
+ 	int r = 0xff, g = 0xff, b = 0xff, a = 0xff;
+@@ -1137,7 +1139,8 @@ void LLETriangle::draw(bool _shade, bool _texture, bool _zbuffer, u32 * _pData)
+ 		dzde = pDataSigned[42];
+ 	}
+ 
+-	std::array<SPVertex, 8> vertices;
++	// nibOS: twelve for the two trapezoids below; cleared, as only some fields are set here.
++	std::array<SPVertex, 12> vertices{};
+ 
+ 	auto cscale = [](int c) {
+ 		return _FIXED2FLOATCOLOR((((c) > 0x3ff0000 ? 0x3ff0000 : ((c) < 0 ? 0 : (c))) >> 18), 8);
+@@ -1238,8 +1241,80 @@ void LLETriangle::draw(bool _shade, bool _texture, bool _zbuffer, u32 * _pData)
+ 		//assert(!isnan(vtx->x));
+ 	};
+ 
++	// nibOS: the edges as the RDP walks them. Rasterising begins at YH and ends at YL. Down to
++	// YM the span lies between the major edge (XH, DxHDy) and the middle edge (XM, DxMDy),
++	// both given at the top of YH's scanline; from YM on between the major edge and the low
++	// edge (XL, DxLDy), given at YM. That is two trapezoids, either of which may have no height
++	// or come to a point. The code below takes the corners to be where the edges cross, which
++	// they need not be: triangles with a flat top or bottom lost a part or were not drawn, and
++	// a line sent as a thin triangle became a large one. It is kept for a textured triangle in
++	// perspective whose W reaches zero, which it cuts at that line.
+ 	u32 vtxCount = 0;
+-	if (fabs(hk - mk) < 0.00000001f) {
++	bool bWalked = true;
++	{
++		const f32 xlf = _FIXED2FLOAT((xl & ~1), 16);
++		const f32 lk = _FIXED2FLOAT(((dxldy >> 2) & ~1), 16);
++		const f32 lc = xlf - lk * ymf;
++		const f32 ytf = yStartf;
++		const f32 ybf = ylf > ytf ? ylf : ytf;
++		const f32 ymidf = ymf < ytf ? ytf : (ymf > ybf ? ybf : ymf);
++		const f32 xht = hk * ytf + hc, xhm = hk * ymidf + hc, xhb = hk * ybf + hc;
++		const f32 xmt = mk * ytf + mc, xmm = mk * ymidf + mc;
++		const f32 xlm = lk * ymidf + lc, xlb = lk * ybf + lc;
++
++		if (_texture && gDP.otherMode.texturePersp != 0) {
++			auto wAt = [&](f32 _y, f32 _x) -> f32
++			{
++				return wf + dwdef * (_y - yhf) + dwdxf * (_x - (hk * _y + hc)) * 4.0f;
++			};
++			bWalked = wAt(ytf, xht) > 0.0f && wAt(ytf, xmt) > 0.0f && wAt(ymidf, xhm) > 0.0f &&
++				wAt(ymidf, xmm) > 0.0f && wAt(ymidf, xlm) > 0.0f && wAt(ybf, xhb) > 0.0f &&
++				wAt(ybf, xlb) > 0.0f;
++		}
++
++		if (bWalked) {
++			// The side of the major edge the triangle is on, taken where it is widest. An edge
++			// that has crossed to the other side by a trapezoid's end (a tip that lies between
++			// two sub-scanlines) gives a span the RDP doesn't draw: stop at the crossing.
++			f32 side = xmm - xhm;
++			if (side == 0.0f)
++				side = xlm - xhm;
++			auto put = [&](f32 _y, f32 _x)
++			{
++				SPVertex * vtx = &vertices[vtxCount++];
++				vtx->x = _x;
++				vtx->y = _y * 0.25f;
++				updateVtx(vtx, _y - yhf, _x - (hk * _y + hc));
++			};
++			auto trapezoid = [&](f32 _y0, f32 _x0, f32 _y1, f32 _x1)
++			{
++				if (_y1 <= _y0)
++					return;
++				const f32 d0 = _x0 - (hk * _y0 + hc);
++				const f32 d1 = _x1 - (hk * _y1 + hc);
++				if (d0 * d1 < 0.0f) {
++					const f32 yc = _y0 + (_y1 - _y0) * d0 / (d0 - d1);
++					if (d0 * side < 0.0f) {
++						_y0 = yc;
++						_x0 = hk * yc + hc;
++					} else {
++						_y1 = yc;
++						_x1 = hk * yc + hc;
++					}
++				}
++				const f32 xh0 = hk * _y0 + hc;
++				const f32 xh1 = hk * _y1 + hc;
++				put(_y0, xh0); put(_y0, _x0); put(_y1, _x1);
++				put(_y0, xh0); put(_y1, _x1); put(_y1, xh1);
++			};
++			trapezoid(ytf, xmt, ymidf, xmm);
++			trapezoid(ymidf, xlm, ybf, xlb);
++		}
++	}
++
++	if (bWalked) {
++		// Corners are in vertices, three to a triangle.
++	} else if (fabs(hk - mk) < 0.00000001f) {
+ 		SPVertex * vtx = &vertices[vtxCount++];
+ 		vtx->x = static_cast<f32>(hk * yhf + hc);
+ 		vtx->y = static_cast<f32>(yhf * 0.25f);
+@@ -1417,6 +1492,14 @@ void LLETriangle::draw(bool _shade, bool _texture, bool _zbuffer, u32 * _pData)
+ 
+ 	GraphicsDrawer & drawer = dwnd().getDrawer();
+ 
++	if (bWalked) {
++		for (u32 i = 0; i < vtxCount; ++i) {
++			SPVertex & v = drawer.getCurrentDMAVertex();
++			v = vertices[i];
++		}
++		return;
++	}
++
+ 	for (u32 i = 0; i < vtxCount - 2; ++i) {
+ 		for (u32 j = 0; j < 3; ++j) {
+ 			SPVertex & v = drawer.getCurrentDMAVertex();

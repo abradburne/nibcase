@@ -15,7 +15,7 @@ game (the Atari 2600 aside); disc systems never do.
 | SNES | `SFC` | `.sfc` `.smc` | Snes9x | **Non-commercial** (Snes9x licence) | `libretro-snes9x` (Arch Linux ARM) |
 | NES | `FC` | `.nes` `.unf` `.unif` | Nestopia UE | GPL-2.0 | `libretro-nestopia` (Arch Linux ARM) |
 | Famicom Disk System | `FDS` | `.fds` | Nestopia UE | GPL-2.0 | the same |
-| Nintendo 64 | `N64` | `.z64` `.n64` `.v64` | Mupen64Plus-Next (GLideN64, OpenGL ES 3) | GPL-2.0 | `libretro-mupen64plus-next-nibos`, pinned 8623e49, two patches |
+| Nintendo 64 | `N64` | `.z64` `.n64` `.v64` | Mupen64Plus-Next (GLideN64, OpenGL ES 3) | GPL-2.0 | `libretro-mupen64plus-next-nibos`, pinned 8623e49, three patches |
 | Mega Drive | `MD` | `.md` `.gen` `.bin` `.smd` | PicoDrive (BlastEm the other choice) | **Non-commercial** (PicoDrive licence); BlastEm GPL-3.0 | `libretro-picodrive`, pinned 1890c29; `libretro-blastem` (Arch Linux ARM) |
 | Mega-CD / Sega CD | `SEGACD` | `.chd` `.cue` (+ its tracks) `.iso` `.m3u` | PicoDrive | **Non-commercial** (PicoDrive licence) | `libretro-picodrive`, pinned 1890c29 |
 | 32X | `32X` | `.32x` | PicoDrive | **Non-commercial** (PicoDrive licence) | the same |
@@ -314,11 +314,13 @@ Not yet run on the RG DS+: what follows was checked in an aarch64 VM on Mesa's s
   registers 24 bits wide, as the console's are. Without it a program that sends its own lists
   to the RDP and waits for it to reach the end of each stopped after the first (the N64NICCC
   demo, a black picture). Games that draw through the RSP were not affected.
-- **A second, in GLideN64, for lists sent straight to the RDP** (a game's too, with RSP
+- **Two more, in GLideN64, for lists sent straight to the RDP** (a game's too, with RSP
   Plugin `cxd4`; not with the default HLE RSP):
   `0002-rdp-list-before-first-vi.patch` reads the picture's size before a list sent straight
   to the RDP when it has not been read; a program that draws one picture before the first
   vertical interrupt and stops showed its background alone.
+  `0003-rdp-triangle-edges.patch` builds a raw RDP triangle from its edges as the RDP walks
+  them; triangles with a flat top or bottom lost a part and lines came out as large triangles.
 - **Hidden options** (`HIDDEN_OPTIONS`): the paks of pads two to four (one player), and the
   Threaded Renderer, which draws from a thread of the core's own and crashed in the VM. Rumble
   isn't passed on (nibcase has no rumble interface for cores), so the Rumble Pak choice of the

@@ -1264,6 +1264,78 @@ The core package is `libretro-mupen64plus-next-nibos` 20261124-2; nibcase is unc
 - **Not checked:** anything on the device (the picture on Panfrost, the time); the textured
   and shaded triangles' pictures, which softpipe doesn't draw with either core.
 
+### Nintendo 64: tests that drew their background alone (2026-12-12)
+
+**Build machine only** (softpipe, Mesa 26.2.4). The core package is
+`libretro-mupen64plus-next-nibos` 20261124-3; nibcase is unchanged. PeterLemon's tests each
+have the author's picture beside them, which is what "as the author's" means below.
+
+- **The fault:** Cycle1ShadeTriangle, Cycle1TextureTriangle (RGBA16B) and HelloWorldRDP send
+  one list to the RDP at the first vertical blank and then loop for ever. The list arrived
+  whole (a print of each command in GLideN64: the fill, the modes, every triangle, the
+  `Sync_Full`), so nothing was waiting as N64NICCC had been. GLideN64 had not yet read the
+  picture's size: with prints, the list's frame buffer was made with `VI.width` 0 and the
+  window's scale 0, at scale 1; the first vertical interrupt's `VI_UpdateSize` then erased it
+  (`removeBuffers(320)`), and the buffer shown from then on was made from RDRAM, where only
+  the fill rectangle had been written. Not an option: Copy Colour to RDRAM off, sync and
+  async, legacy blending and Copy Depth off all gave the same yellow.
+- **The fix:** `0002-rdp-list-before-first-vi.patch`: GLideN64 reads the size before a list
+  sent straight to the RDP when it has not been read, as it does before a display list. The
+  first buffer is then made at the window's scale and kept.
+- **A second fault, in the triangles:** with 0002 alone the three tests drew, but not as the
+  author's: the shade test's second triangle was missing and its third had the wrong
+  colours, the textured arrows were cut in half, and Cycle1FillLine's eight lines were five
+  large triangles. `LLETriangle::draw` took a triangle's corners to be where its edges
+  cross. `0003-rdp-triangle-edges.patch` builds the two trapezoids the RDP walks (major and
+  middle edge from YH to YM, major and low edge from YM to YL, as n64brew's page on the RDP's
+  commands gives them), stopping one where its edge crosses the major edge. The old code
+  stays for a textured triangle in perspective whose W reaches zero.
+- **26 of the author's RDP tests**, 30 frames each at the defaults, with 20261124-2, with 0002
+  alone (a build by hand) and with 20261124-3; pictures compared by eye with the author's, and
+  by the share of pixels more than 40 in 255 from the author's picture stretched over ours
+  (a right picture scores 2 to 4%: ours is 640 x 480 and smoothed).
+  With 20261124-2 only CubeFillTriangle (16 and 32 bit) and FillRectangle drew anything.
+  With 20261124-3, as the author's: Cycle1ShadeTriangle (16 and 32 bit; 13.0%, 8.0% with 0002
+  alone, 3.5%), Cycle1FillTriangle (16 and 32 bit; 13.0%, 6.9%, 2.1%), Cycle1TextureTriangle
+  I4B, IA8B, RGBA16B, RGBA32B and TLUT RGBA8B, and 32 bit RGBA16B and RGBA32B (RGBA16B: 6.0%,
+  4.5%, 3.1%), Cycle1FillLine (33.7% with 0002 alone, 0.6%), HelloWorldRDP (4.0%, 2.5%) and
+  CopyTextureRectangle.
+  Drawn, but not as the author's: CopyTextureTriangle (copy mode: arrows in pieces),
+  Cycle1TextureTriangle YUV16B (wrong colours), FillTriangle (fill mode: wrong colours) and
+  FillRectangle (its first rectangle plain where the author's is striped).
+  Still the background alone: Cycle1TextureRectangle (RGBA16B, TLUT RGBA8B),
+  Cycle1FillZBufferTriangle (16 and 32 bit), HelloWorldRDP's 32 bit version, and
+  Cycle1FillRectangle (black, its background). Their lists reach GLideN64 and a buffer of the
+  right size is shown; legacy blending and native resolution change nothing. Not looked into.
+- **What drew before**, 120 frames with `--state-check`, every one "video and audio
+  continuation match": HelloWorldCPU `video=b1c5471c45bfc325` and InputRDP
+  `video=a0020a9d2d180d41`, as before. With 0002 alone CubeFillTriangle and N64NICCC are
+  also as before (`d488a4a7dd7f6d71`, `045e725e120e651e`). With 0003 the cube test differs
+  in 25 pixels of 307,200, at triangle edges (`video=c7a0b17d217dc49e`), and N64NICCC's
+  frame 120 in 212 (`video=acd175ae0a5411c9`). N64NICCC at frames 120 to 2700,
+  4:3 Resolution 320x240, old core against new: the old one left polygons out at the
+  picture's edges (a black wedge down the left of frame 720, corners of frames 1020 and
+  2700); the new one draws them.
+- **The three tests' frames:** Cycle1ShadeTriangle is `video=ccd255d2d2015572` at frames 120
+  and 600. Cycle1TextureTriangle and HelloWorldRDP give a different `video=` each
+  run: one to six pixels in the black strip at the picture's left and right edges change
+  (the strip of the N64NICCC note above, now at 640x480 too). Compare their pictures, not
+  their hashes.
+- **The player** (`nibcase --fresh --frames 120 --screenshot`, SDL's dummy drivers),
+  Cycle1TextureTriangle: yellow alone with 20261124-2, the arrows with 20261124-3; exit 0.
+  A resume state written with 20261124-2 stays yellow with 20261124-3 (its picture was never
+  in RDRAM, and the program draws once): start the test fresh.
+- **Speed**, softpipe, 4:3 Resolution 320x240, 240 frames, p50: N64NICCC 127.6 ms with
+  20261124-2 and 131.6 ms with both patches (it now draws the polygons it left out), the cube
+  test 102.8 ms and 104.8 ms; taken one build of 0003 before the last, and later runs on a
+  busy build machine spread wider than that (the cube test 107 to 146 ms with the old core).
+  0002 is one comparison a list.
+- **Not checked:** anything on the device. A game run with cxd4's RSP (RSP Plugin: cxd4)
+  sends every triangle through `LLETriangle::draw`, with corners between scanlines and
+  textures in perspective, which no test here has; none was run. The default HLE RSP draws
+  games another way and doesn't reach either patch. The old code kept for W at zero was not
+  reached by any test.
+
 ### Saturn: too slow, held back
 
 With the player's own BIOS (`saturn_bios.bin`, US v1.00a) and two discs, 3600 frames each in
@@ -1376,11 +1448,12 @@ became 0.4.0).
   `video=` and `audio=` of the build machine. The installed cores on the same four:
   "audio_match=false, audio_samples=14744/14742, first_audio_difference=Some(0)" each time.
   The CD and PC-FX runs had a test program in the firmware's place, not a System Card or BIOS.
-- **Still open:** Cycle1TextureTriangle is yellow alone on Panfrost at frames 120 and 600, with
-  20261124-1 and 20261124-2 alike (`video=bd8cde6eea2a66e5` each time, the frame it,
-  Cycle1ShadeTriangle and HelloWorldRDP give on softpipe), and in the player: it draws its
-  background and nothing on it. So the fault is older than the patch, and the earlier note
-  that this test draws was its speed, not its picture. Not looked into.
+- **Still open on the device:** Cycle1TextureTriangle was yellow alone on Panfrost at frames
+  120 and 600, with 20261124-1 and 20261124-2 alike (`video=bd8cde6eea2a66e5` each time, the
+  frame it, Cycle1ShadeTriangle and HelloWorldRDP gave on softpipe), and in the player: its
+  background and nothing on it, and the earlier note that this test draws was its speed, not
+  its picture. The cause was found in the build machine and 20261124-3 draws it there
+  ("Nintendo 64: tests that drew their background alone" above); not yet run on the device.
 
 ## Save states that keep the sound: PC Engine, PC Engine CD and PC-FX (2026-12-12)
 
