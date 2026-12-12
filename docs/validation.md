@@ -1196,7 +1196,7 @@ budget is 16.7 ms. Headless is `nibcase-test --bench CORE ROM --frames 1800`; th
 | Vectrex | vecx | 8.2 ms in software; 33 ms on the GPU headless | about 5 ms on the GPU, 10 ms in software | not run |
 | SuperGrafx | Beetle SuperGrafx | 2.9 ms | not run | matches at 600 frames, **fails at 1800** |
 | Dreamcast | Flycast | 8.5 ms (p99 100 ms); 12.4 ms with threaded rendering off | about 3 ms (a 2D test disc, the core's own BIOS) | matches with threaded rendering off |
-| Nintendo 64 | Mupen64Plus-Next | 28.9 ms (N64NICCC, headless) | 12 ms (a cube test), 12.6 ms (N64NICCC, drawing, with 20261124-2; 8 ms was the stopped demo), 4 ms (a texture test) | matches (N64NICCC) |
+| Nintendo 64 | Mupen64Plus-Next | 46.5 ms (N64NICCC, headless, drawing; 28.9 ms was the stopped demo) | 12 ms (a cube test), 12.6 ms (N64NICCC, drawing, with 20261124-2; 8 ms was the stopped demo), 4 ms (a texture test) | matches (N64NICCC) |
 | PICO-8 | FAKE-08 | 1.5 ms | 3.6 ms | none (states are off) |
 | TIC-80 | TIC-80 | 2.3 ms | 6.1 ms | none (states are off) |
 | WASM-4 | WASM-4 | 1.2 ms | 11.7 ms (Antcopter) | matches (2048) |
@@ -1368,7 +1368,9 @@ became 0.4.0).
   1680, state-check matching each time. In the player, started from DSlot, the core takes
   12.2 to 13.5 ms a frame on average, with four frames of 1320 over 16.7 ms: full speed.
   The cube test draws its six cubes in colour as before.
-- **Still open:** Cycle1TextureTriangle's frame 120 is yellow alone on Panfrost too
-  (`video=bd8cde6eea2a66e5`, the frame Cycle1ShadeTriangle and HelloWorldRDP also give on
-  softpipe, with either build of the core), so those three programs draw their background and
-  nothing on it. Not looked into.
+  The demo's picture was also seen in the player (two grabs of the top panel, both tunnels).
+- **Still open:** Cycle1TextureTriangle is yellow alone on Panfrost at frames 120 and 600, with
+  20261124-1 and 20261124-2 alike (`video=bd8cde6eea2a66e5` each time, the frame it,
+  Cycle1ShadeTriangle and HelloWorldRDP give on softpipe), and in the player: it draws its
+  background and nothing on it. So the fault is older than the patch, and the earlier note
+  that this test draws was its speed, not its picture. Not looked into.
