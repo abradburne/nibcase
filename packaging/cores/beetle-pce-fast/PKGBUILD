@@ -1,0 +1,36 @@
+# Pinned upstream core, built separately from the MIT nibcase frontend.
+# NEC PC Engine and PC Engine CD. GPL-2.0 (COPYING). The commit Arch Linux ARM's
+# libretro-beetle-pce-fast 20261023 is built from, with one patch, which is why this is
+# built here and takes that package's place:
+#   0001  a save state keeps where the two sound buffers stand between frames (the fraction
+#         of a sample left over, the high-pass filter's sum, the steps still to be read),
+#         each PSG channel's last level, and for CD games the ADPCM's last level and
+#         low-pass filter and the CD audio's last levels. Without them a loaded game's sound
+#         wasn't the saved one's, and a frame could come out one sample longer or shorter.
+#         States made before still load, and ones made now load in the unpatched core.
+pkgname=libretro-beetle-pce-fast-nibos
+pkgver=20261023
+pkgrel=1
+pkgdesc='Beetle PCE Fast (PC Engine and PC Engine CD) libretro core for nibOS, its save states holding the sound'
+arch=(aarch64)
+url='https://github.com/libretro/beetle-pce-fast-libretro'
+license=(GPL-2.0-only)
+depends=(gcc-libs)
+makedepends=(git)
+provides=(libretro-beetle-pce-fast)
+conflicts=(libretro-beetle-pce-fast)
+source=("pcefast::git+https://github.com/libretro/beetle-pce-fast-libretro.git#commit=4eee99c451f85ebe66d1591de88b892015b23059"
+        0001-states-keep-the-sound-buffers.patch)
+sha256sums=('SKIP'
+            '6e3e5659a99135c272efd35a34885ff58c2305d7bf548685d8545b61bf9de936')
+prepare() {
+    cd "$srcdir/pcefast"
+    patch -Np1 -i "$srcdir/0001-states-keep-the-sound-buffers.patch"
+}
+build() {
+    make -C "$srcdir/pcefast" platform=unix CC='gcc -mcpu=cortex-a55' CXX='g++ -mcpu=cortex-a55'
+}
+package() {
+    install -Dm755 "$srcdir/pcefast/mednafen_pce_fast_libretro.so" "$pkgdir/usr/lib/libretro/mednafen_pce_fast_libretro.so"
+    install -Dm644 "$srcdir/pcefast/COPYING" "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+}

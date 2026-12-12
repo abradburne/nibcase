@@ -120,7 +120,9 @@ package_nibcase-gw() {
 
 package_nibcase-beetle-pce-fast() {
     pkgdesc='PC Engine and PC Engine CD core for nibcase and automatic DSlot integration'
-    depends=(nibcase libretro-beetle-pce-fast)
+    # The pinned build by name: Arch Linux ARM's libretro-beetle-pce-fast hasn't the patch
+    # that keeps the sound in a save state (packaging/cores/beetle-pce-fast).
+    depends=(nibcase libretro-beetle-pce-fast-nibos)
     license=(GPL-2.0-only)
     install -Dm644 "$_root/packaging/cores/beetle-pce-fast/README.md" "$pkgdir/usr/share/doc/nibcase-beetle-pce-fast/README.md"
 }
