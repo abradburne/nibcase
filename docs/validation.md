@@ -1166,18 +1166,96 @@ only: **nothing here was run on the RG DS+**, and no quit was timed on a card.
   nothing needs clearing. A state in a slot stays 17 MB until saved over.
 - **A buffer too small** is refused (`Error during serialize: 92967 bytes given, 92974
   needed`); before, the state was cut short without a word.
-- **Found, not changed:** loading a state doesn't put the FX chip back. Summer Camp, one
-  process (a build of the patched core that prints a hash of the chip): FX save, state, a
-  second FX save, load the state: the chip still holds the second save (the state's own list
-  of written sectors goes back, the chip doesn't), and when the game then saves again its
-  write lands on that newer chip, which ends up as in neither run. The pictures matched all
-  the same; what it does to a game's save wasn't looked into. The patch doesn't touch
-  loading, and the build before has the same code there (not run to show it).
+- **Found, not changed here** (changed in 0.25.15-3: the next section, which also shows it on
+  this build as shipped and says what it did to a save): loading a state doesn't put the FX
+  chip back. Summer Camp, one process (a build of the patched core that prints a hash of the
+  chip): FX save, state, a second FX save, load the state: the chip still holds the second
+  save (the state's own list of written sectors goes back, the chip doesn't), and when the
+  game then saves again its write lands on that newer chip, which ends up as in neither run.
 - **Checks:** `make check` passes.
 - **Not checked:** anything on the device, the time a quit takes there above all; a game that
   writes the FX chip outside its save area (none among the free ones: the size would grow by
   4 KiB a sector, and nibcase asks it before each state); a state made by 0.25.15-2 given to
-  0.25.15-1; what a state loaded over a newer FX save does to that save.
+  0.25.15-1.
+
+### Arduboy: a state load puts the FX chip back (2026-12-12)
+
+`libretro-ardens` 0.25.15-3, the core with its third patch
+(`0003-libretro-state-load-restores-the-fx-chip.patch`). Built and run in the aarch64 build
+machine only: **nothing here was run on the RG DS+**. The cases were run with a small program
+that drives the core alone, pressing buttons from a list, on Summer Camp (its FX save is
+written near frames 584 and 1,114 with that list) and looked at through the core's `.save`
+file: S1 is the file after the first save, S2 after the second.
+
+- **The fault, on 0.25.15-2 as shipped:** `load_savestate` (`src/absim_snapshot.cpp`) reads
+  back the list of written sectors and nothing writes them to the chip.
+  - A state at frame 800, the second save, the state loaded at 2,000, quit: the file is S2,
+    the save the state didn't have. Played on from the load instead, the game saves again:
+    the file is neither S1 nor S2, but S2 with a third record after it.
+  - A state from frame 2,000 loaded at the start of a new run whose `.save` file is S1: the
+    file stays S1, and with no file there is none. The second save, which the state's game
+    has made, is on neither the chip nor the disk.
+- **What nibcase does for the others:** it loads the battery file, then the resume point, and
+  writes the file when the memory has changed; nothing compares their ages. Shown in the
+  player (600 frames and quit, the `.srm` changed on disk, one frame and quit): the `.srm`
+  holds the state's bytes again with Ardens (its EEPROM), WASM-4 and Beetle VB. The state
+  wins, and the FX save now does the same.
+- **With 0.25.15-3:**
+
+  | Case | 0.25.15-2 | 0.25.15-3 |
+  |---|---|---|
+  | State at 800, second save, load at 2,000, quit | S2 | S1 |
+  | The same, played on to 2,600 (the second save made again) | neither | S2, as a run straight through |
+  | New run, file S2, state from 800 loaded at start, quit | S2 | S1 |
+  | The same, played on to 2,600 | neither | S2 |
+  | New run, file S1, state from 2,000 loaded at start | S1 | S2 |
+  | New run, no file, state from 2,000 loaded at start | no file | S2 |
+
+  The pictures at frames 2,400 and 2,599 are those of a run straight through in the cases
+  played on, with both builds.
+- **In the player** (the `.save` file S1, 600 frames with no buttons and quit, the file
+  replaced by S2 on disk, then the resume): after one frame and a quit the file is S1 again,
+  and the same when the player is ended by SIGTERM three seconds in (the core logs `Saved
+  to`). With 0.25.15-2 it stays S2 both ways.
+- **States of the builds before** (made with 0.25.15-1, 16,747,279 bytes, and with 0.25.15-2,
+  97,070, each loaded by 0.25.15-3 at the start of a run and 120 frames into one, the file
+  being S2):
+  - a state made in a later run than the save, before that run saved (it lists no sector):
+    the file stays S2. The save is kept.
+  - a state made at frame 800 of the run that saved (it lists the sector as of the first
+    save): the file becomes S1, the state's.
+  - a 0.25.15-2 state of ArduGolf (no FX, 92,954 bytes, nothing after the state's own bytes)
+    loads, and plays on to the same picture as with 0.25.15-2.
+  - in the player, a resume point of 0.25.15-1 (ArduGolf FX, 16,847,255 bytes) and one of
+    0.25.15-2 (ArduGolf, 98,699) are resumed: the picture of the frame after, and the next
+    quit writes the new one.
+- **A state made in a later run than the save** (file S2, state at frame 100, then that state
+  loaded in a new run with no file): the file comes back as S2. With the builds before, such
+  a state didn't hold the save.
+- **After a reset** (two saves, reset at 1,500, state at 1,600, then that state in a new run
+  with no file): the file is the first run's.
+- **Nothing is written where nothing changed:** a state and a file that agree: the file is not
+  rewritten. An FX game that has never saved (Dazzle Dash) and a game with no FX before it
+  has written its EEPROM (ArduGolf): no `.save` file after a state load. ArduGolf with a state
+  loaded: the file is written as often as without, and is the same.
+- **The chip is always the game's FX data and the listed sectors:** in a build that checks it
+  (the chip rebuilt from the list after every frame, after a game is loaded, after a reset and
+  after a state load, and compared with what it was), no difference in any of the cases
+  with the small program above (the long run 1,300 frames there, with both saves).
+- **The way back:** a 0.25.15-3 state (97,078 bytes) loads in 0.25.15-2 and in 0.25.15-1 and
+  plays on to the same picture: they don't read the mark.
+- **Sizes:** eight bytes more than 0.25.15-2 (the mark): 92,962 for a `.hex`, 97,078 Dazzle
+  Dash and Summer Camp, 101,174 ArduGolf FX, 97,085 Return of the Ardu.
+- **State check** (`--frames 1800 --state-check`): the seven games and the package without FX
+  data print `state-check: video and audio continuation match`, with the pictures and sound
+  of 0.25.15-2; so do ArduGolf FX and Summer Camp after 7,200 frames in which they wrote
+  their FX saves.
+- **Checks:** `make check` passes.
+- **Not checked:** anything on the device; a state loaded from a slot with Menu+L in the
+  player (the core's call is the same as for the resume point, which was); a game that writes
+  the FX chip outside its save area; an FX save cut short by a quit in the middle of a write;
+  a state of a build before that lists one sector of a save of several (ArduGolf FX has two):
+  it puts back the one and leaves the other as it is.
 
 ## The new systems on the RG DS+ (2026-12-11 and 12)
 

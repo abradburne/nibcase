@@ -1,0 +1,199 @@
+diff --git a/src/libretro_core/libretro_impl.cpp b/src/libretro_core/libretro_impl.cpp
+--- a/src/libretro_core/libretro_impl.cpp
++++ b/src/libretro_core/libretro_impl.cpp
+@@ -5,15 +5,18 @@
+ 
+ #include <algorithm>
+ #include <fstream>
++#include <map>
+ #include <memory>
+ #include <ostream>
+ #include <sstream>
+ #include <string>
++#include <utility>
+ #include <vector>
+ 
+ #include <inttypes.h>
+ #include <stdarg.h>
+ #include <stdio.h>
++#include <string.h>
+ 
+ constexpr double FPS = 60.0;
+ 
+@@ -87,6 +90,27 @@
+     }
+ }
+ 
++// nibOS: the FX sectors of the game's save data (from the save file, or written since) are
++// listed as written, with the chip's contents. A state holds the listed sectors and no others:
++// those the save file put on the chip weren't listed, so a state made in a later run than the
++// save didn't have them; nor were any after a reset, which empties the list.
++static void list_saved_sectors()
++{
++    auto& fx = arduboy->peripherals.fx;
++    for(auto const& kv : arduboy->save_data_state.savedata.fx_sectors)
++    {
++        size_t i = kv.first;
++        if(i >= fx.NUM_SECTORS) continue;
++        auto& listed = fx.sectors_modified_data[i];
++        if(!listed) listed = std::make_unique<absim::w25q128_t::sector_t>();
++        if(fx.sectors[i])
++            *listed = *fx.sectors[i];
++        else
++            listed->fill(0xff);
++        fx.sectors_modified.set(i);
++    }
++}
++
+ static void flush_savedata()
+ {
+     if(!arduboy || !save_path || (!need_save && !arduboy->save_data_state.dirty))
+@@ -183,8 +207,11 @@
+ 
+ void retro_reset()
+ {
++    // nibOS: a save still waiting for its 200 ms is written first: the file is read back below.
++    flush_savedata();
+     arduboy->reset();
+     load_savedata();
++    list_saved_sectors();
+ }
+ 
+ void retro_run()
+@@ -279,6 +306,11 @@
+     }
+ };
+ 
++// nibOS: follows a state that lists every FX sector differing from the game's own FX data
++// (those of this build do). The states of the builds before listed only the sectors written
++// in the run that made them, and have zeros here.
++static char const STATE_LISTS_ALL[8] = { 'F', 'X', 'S', 'E', 'C', 'T', '0', '1' };
++
+ // What a state made now takes; 0 if it can't be made.
+ static size_t savestate_bytes()
+ {
+@@ -300,6 +332,7 @@
+     // again before each state rather than once.
+     size_t size = savestate_bytes();
+     if(size == 0) return 0;
++    size += sizeof(STATE_LISTS_ALL);
+     auto const& fx = arduboy->peripherals.fx;
+     if(!arduboy->program_state.flashcart_loaded)
+     {
+@@ -322,8 +355,9 @@
+ {
+     // nibOS: the stream stops at the end of the buffer without a word; a state cut short
+     // must not pass for a whole one.
+-    size_t needed = savestate_bytes();
+-    if(needed == 0 || needed > size)
++    size_t state = savestate_bytes();
++    size_t needed = state + sizeof(STATE_LISTS_ALL);
++    if(state == 0 || needed > size)
+     {
+         func_log(RETRO_LOG_ERROR, "Error during serialize: %u bytes given, %u needed\n",
+             (unsigned)size, (unsigned)needed);
+@@ -331,18 +365,92 @@
+     }
+     absim::ostrstream s((char*)data, (std::streamsize)size);
+     std::string err = arduboy->save_savestate(s);
+-    if(err.empty()) return true;
++    if(err.empty())
++    {
++        memcpy((char*)data + state, STATE_LISTS_ALL, sizeof(STATE_LISTS_ALL));
++        return true;
++    }
+     func_log(RETRO_LOG_ERROR, "Error during serialize: %s\n", err.c_str());
+     return false;
+ }
+ 
++// nibOS: the chip and the save data made to match the list of written sectors.
++static void restore_fx()
++{
++    auto& fx = arduboy->peripherals.fx;
++    auto& cpu = arduboy->core_state.cpu;
++    auto& saved = arduboy->save_data_state.savedata;
++
++    // The game's own FX data, then the listed sectors over it. The page range is the state's.
++    uint32_t min_page = fx.min_page, max_page = fx.max_page;
++    arduboy->reload_fx();
++    fx.min_page = min_page;
++    fx.max_page = max_page;
++
++    // The save file follows, as a battery save follows a state: a quit after this keeps the
++    // save the state had, and the next start finds it on the chip.
++    decltype(saved.fx_sectors) sectors;
++    fx.sectors_modified.reset();
++    for(size_t i = 0; i < fx.NUM_SECTORS; ++i)
++    {
++        if(!fx.sectors_modified_data[i]) continue;
++        fx.sectors_modified.set(i);
++        sectors[(uint32_t)i] = *fx.sectors_modified_data[i];
++    }
++    bool changed = sectors != saved.fx_sectors;
++    saved.fx_sectors = std::move(sectors);
++    if(!saved.eeprom.empty() || cpu.eeprom_modified_bytes.any())
++    {
++        std::vector<uint8_t> eeprom(cpu.eeprom.begin(), cpu.eeprom.end());
++        if(eeprom != saved.eeprom)
++        {
++            changed = true;
++            saved.eeprom = std::move(eeprom);
++            saved.eeprom_modified_bytes |= cpu.eeprom_modified_bytes;
++        }
++    }
++    if(changed) arduboy->save_data_state.dirty = true;
++    // The clock went back with the state: a save that was waiting is written at the next frame.
++    if(need_save) need_save_cycle = 0;
++}
++
+ bool retro_unserialize(const void* data, size_t size)
+ {
++    // nibOS: a state load puts the FX chip back as the state has it. The core read back the
++    // list of written sectors and left the chip as it was: a save made after the state stayed
++    // on the chip and in the save file, the game's next write landed on it, and a state loaded
++    // in a new run over an older or missing save file had its save nowhere.
++    auto& fx = arduboy->peripherals.fx;
++    std::vector<std::pair<size_t, std::unique_ptr<absim::w25q128_t::sector_t>>> listed;
++    for(size_t i = 0; i < fx.NUM_SECTORS; ++i)
++    {
++        if(!fx.sectors_modified_data[i]) continue;
++        listed.emplace_back(i,
++            std::make_unique<absim::w25q128_t::sector_t>(*fx.sectors_modified_data[i]));
++    }
++
+     absim::istrstream s((char const*)data, (std::streamsize)size);
+     std::string err = arduboy->load_savestate(s);
+-    if(err.empty()) return true;
+-    func_log(RETRO_LOG_ERROR, "Error during unserialize: %s\n", err.c_str());
+-    return false;
++    if(!err.empty())
++    {
++        func_log(RETRO_LOG_ERROR, "Error during unserialize: %s\n", err.c_str());
++        return false;
++    }
++
++    // A state of a build before may lack sectors that hold save data (it lists those written
++    // in its own run): the sectors it doesn't list stay as they are now, so that it can't
++    // take a save away. It still brings back the ones it lists.
++    size_t state = savestate_bytes();
++    bool lists_all = state != 0 && state + sizeof(STATE_LISTS_ALL) <= size &&
++        memcmp((char const*)data + state, STATE_LISTS_ALL, sizeof(STATE_LISTS_ALL)) == 0;
++    if(!lists_all)
++    {
++        for(auto& kv : listed)
++            if(!fx.sectors_modified_data[kv.first])
++                fx.sectors_modified_data[kv.first] = std::move(kv.second);
++    }
++    restore_fx();
++    return true;
+ }
+ 
+ void retro_cheat_reset(void) {}
+@@ -374,6 +482,7 @@
+         return false;
+     }
+     load_savedata();
++    list_saved_sectors();
+     return true;
+ }
+ 

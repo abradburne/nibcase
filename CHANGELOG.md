@@ -8,6 +8,15 @@
   all zeros. States made by the build before still load; the resume point shrinks at the next
   quit, a slot when it is saved over. nibcase itself is unchanged.
 
+- **An Arduboy FX game's save goes back with a state** (`libretro-ardens` 0.25.15-3, a third
+  patch to the core). Loading a state put the EEPROM back but left the FX flash chip as it
+  was: an FX save made after the state stayed, the game's next save was added to it, and a
+  state loaded in a later run over an older or missing save file had its save neither on the
+  chip nor on disk. A load now puts the chip back as the state has it and the core's `.save`
+  file follows, as a battery save does with the other cores: loading a state from a slot, or
+  resuming a point older than the save files, takes the game's save back to that state's.
+  States of the earlier builds still load, and never take away a save they don't hold.
+
 - **Save states keep the sound on the PC Engine, PC Engine CD and PC-FX too.** Beetle PCE Fast
   and Beetle PC-FX had the SuperGrafx core's gap, and more: PCE Fast's state lacked the ADPCM's
   and the CD audio's last levels as well, PC-FX's what its resampler carries between frames and
@@ -155,11 +164,12 @@
   - A cart's disk (1,024 bytes) is its battery save; save states and the resume point work.
   - Not yet run on the RG DS+, and no RetroAchievements yet (nibkit, as TIC-80).
 - **Arduboy games** (`.hex` and `.arduboy`, `Roms/ARDUBOY`), through Ardens (`nibcase-ardens`,
-  MIT), built pinned at its release v0.25.15 with one patch (`packaging/cores/ardens/`).
+  MIT), built pinned at its release v0.25.15 with three patches (`packaging/cores/ardens/`).
   - 128 x 64, eight times its size: 1024 x 512, the panel's width. FX games play. No zipped
     `.hex`: the core knows a game by its name and refuses one.
   - The EEPROM is the battery save (1 KiB): the core gave the whole 16 MiB FX chip with it, so
-    the package's patch makes it the EEPROM alone. Save states work, at 17 MB each.
+    the package's first patch makes it the EEPROM alone. Save states work (about 100 KB
+    each, and an FX save goes back with them: the two entries at the top).
   - Arduous (GPL-3.0), the other core tried, plays `.hex` alone and is not offered.
   - Not yet run on the RG DS+, and no RetroAchievements yet (nibkit, as TIC-80; an `.arduboy`
     can't be hashed there at all yet).
