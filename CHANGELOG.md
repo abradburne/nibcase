@@ -8,6 +8,17 @@
   all zeros. States made by the build before still load; the resume point shrinks at the next
   quit, a slot when it is saved over. nibcase itself is unchanged.
 
+- **Save states keep the sound on the PC Engine, PC Engine CD and PC-FX too.** Beetle PCE Fast
+  and Beetle PC-FX had the SuperGrafx core's gap, and more: PCE Fast's state lacked the ADPCM's
+  and the CD audio's last levels as well, PC-FX's what its resampler carries between frames and
+  the few cycles its clock stands at. Both carry a patch (`libretro-beetle-pce-fast-nibos`
+  20261023-1, built pinned at the commit of Arch Linux ARM's `libretro-beetle-pce-fast`, whose
+  place it takes as `nibcase-beetle-pce-fast`'s core; `libretro-beetle-pcfx` 20260904-2).
+  States made before still load, and new ones load in the cores before. Checked in the build
+  machine with test programs that sound, standing in for the System Card and the PC-FX BIOS: PSG
+  on both, ADPCM and CD audio on the PC Engine CD. No game on CD was run, and PC-FX's ADPCM and
+  CD audio are by reading alone.
+
 - **Save states keep the sound on the Atari 7800 and the SuperGrafx.** After a state was loaded
   (the resume point too) ProSystem's tone or noise went on from wherever its sound chips stood,
   and Beetle SuperGrafx's sound stepped and a frame could come out a sample short or long:

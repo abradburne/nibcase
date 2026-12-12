@@ -1,0 +1,234 @@
+diff --git a/libretro.cpp b/libretro.cpp
+index f45fe09..aab6314 100644
+--- a/libretro.cpp
++++ b/libretro.cpp
+@@ -702,10 +702,16 @@ static void DoSimpleCommand(int cmd)
+ 
+ extern "C" int StateAction(StateMem *sm, int load, int data_only)
+ {
+-   const v810_timestamp_t timestamp = PCFX_V810.v810_timestamp;
++   v810_timestamp_t timestamp = PCFX_V810.v810_timestamp;
++   // Between frames the clock stands at the few cycles the last frame ran
++   // past a whole sound sample. A game loaded with another count there
++   // ran its frames a sample longer or shorter now and then. A state made
++   // before this was kept leaves the clock as it is.
++   int32 base_ts = timestamp;
+ 
+    SFORMAT StateRegs[] =
+    {
++      SFVARN(base_ts, "base_ts"),
+       SFARRAY(RAM, 0x200000),
+       SFARRAY16(Last_VDC_AR, 2),
+       SFVAR(RAM_LPA),
+@@ -740,6 +746,17 @@ extern "C" int StateAction(StateMem *sm, int load, int data_only)
+       // Rather than bothering to store next event timestamp deltas in save states, we'll just recalculate next event times on save state load as a side effect
+       // of this call.
+       //
++      if (base_ts >= 0 && base_ts < 12 && timestamp >= 0 && timestamp < 12 && base_ts != timestamp)
++      {
++         // As at a frame's end, with nothing run since.
++         KING_ResetTS(base_ts);
++         FXTIMER_ResetTS(base_ts);
++         FXINPUT_ResetTS(base_ts);
++         SoundBox_ResetTS(base_ts);
++         PCFX_V810.v810_timestamp = base_ts;
++         timestamp = base_ts;
++      }
++
+       ForceEventUpdates(timestamp);
+ 
+       if (cdifs)
+diff --git a/mednafen/hw_sound/pce_psg/pce_psg.cpp b/mednafen/hw_sound/pce_psg/pce_psg.cpp
+index 9eb71a8..21c61bf 100644
+--- a/mednafen/hw_sound/pce_psg/pce_psg.cpp
++++ b/mednafen/hw_sound/pce_psg/pce_psg.cpp
+@@ -780,6 +780,9 @@ int PCE_PSG::StateAction(StateMem *sm, int load, int data_only)
+    SFVARN(pt->noisecount, "noisecount"),
+    SFVARN(pt->lfsr, "lfsr"),
+    SFARRAY32N(pt->vl, 2, "vl"), // TODO
++   // The level the channel last put into the sound buffers: its next
++   // step is drawn from it.
++   SFARRAY32N(pt->blip_prev_samp, 2, "blip_prev_samp"),
+    SFEND
+   };
+   tmpstr[3] = '0' + ch;
+diff --git a/mednafen/pcfx/soundbox.cpp b/mednafen/pcfx/soundbox.cpp
+index 24a66cd..19f6957 100644
+--- a/mednafen/pcfx/soundbox.cpp
++++ b/mednafen/pcfx/soundbox.cpp
+@@ -488,12 +488,30 @@ void SoundBox_Reset(const v810_timestamp_t timestamp)
+    sbox.smalldiv = 0;
+ }
+ 
++// Where the sound buffers and the resampler stand between frames. Without
++// them a loaded game's sound was not the saved one's, and a frame could come
++// out a sample longer or shorter. A state made before these were kept hasn't
++// these names, and leaves the buffers as they are.
++static OwlResampler::BufState sb_state[2];
++static int32 sb_cdda[2][OwlBuffer::HRBUF_OVERFLOW_PADDING];
++
+ int SoundBox_StateAction(StateMem *sm, int load, int data_only)
+ {
+    int ret = 1;
+ 
+    ret &= pce_psg->StateAction(sm, load, data_only);
+ 
++   memset(sb_state, 0, sizeof(sb_state));
++
++   for(unsigned y = 0; y < 2; y++)
++   {
++      if(FXres)
++         FXres->GetBufState(FXsbuf[y], &sb_state[y]);
++
++      // The CD's steps that reach past the frame's end.
++      memcpy(sb_cdda[y], FXCDDABufs[y]->Buf(), sizeof(sb_cdda[y]));
++   }
++
+    SFORMAT SoundBox_StateRegs[] =
+    {
+       SFVARN(sbox.ADPCMControl, "ADPCMControl"),
+@@ -517,6 +535,29 @@ int SoundBox_StateAction(StateMem *sm, int load, int data_only)
+       SFVARN(sbox.ADPCMHalfWord, "ADPCMHalfWord"),
+       SFVARN(sbox.ADPCMHaveHalfWord, "ADPCMHHW"),
+ 
++      // The level each ADPCM channel last put into the sound buffers.
++      SFARRAY32N(&sbox.ADPCM_last[0][0], 4, "ADPCM_last"),
++
++      SFARRAY32N(sb_state[0].shape, 2, "sbuf0_shape"),
++      SFVARN(sb_state[0].accum, "sbuf0_accum"),
++      SFARRAY64N(sb_state[0].filter_state, 2, "sbuf0_filter"),
++      SFVARN(sb_state[0].debias, "sbuf0_debias"),
++      SFVARN(sb_state[0].leftover, "sbuf0_leftover"),
++      SFVARN(sb_state[0].InputIndex, "sbuf0_index"),
++      SFVARN(sb_state[0].InputPhase, "sbuf0_phase"),
++      SFARRAY32N(sb_state[0].words, OwlResampler::BUFSTATE_WORDS, "sbuf0_words"),
++      SFARRAY32N(sb_cdda[0], OwlBuffer::HRBUF_OVERFLOW_PADDING, "sbuf0_cdda"),
++
++      SFARRAY32N(sb_state[1].shape, 2, "sbuf1_shape"),
++      SFVARN(sb_state[1].accum, "sbuf1_accum"),
++      SFARRAY64N(sb_state[1].filter_state, 2, "sbuf1_filter"),
++      SFVARN(sb_state[1].debias, "sbuf1_debias"),
++      SFVARN(sb_state[1].leftover, "sbuf1_leftover"),
++      SFVARN(sb_state[1].InputIndex, "sbuf1_index"),
++      SFVARN(sb_state[1].InputPhase, "sbuf1_phase"),
++      SFARRAY32N(sb_state[1].words, OwlResampler::BUFSTATE_WORDS, "sbuf1_words"),
++      SFARRAY32N(sb_cdda[1], OwlBuffer::HRBUF_OVERFLOW_PADDING, "sbuf1_cdda"),
++
+       SFEND
+    };
+ 
+@@ -524,6 +565,29 @@ int SoundBox_StateAction(StateMem *sm, int load, int data_only)
+ 
+    if(load)
+    {
++      // An older state hasn't these names and leaves what was read from
++      // the buffers above, so this puts back what is there. Both sides or
++      // neither: they must stay in step.
++      if(FXres && sb_state[0].shape[0] == sb_state[1].shape[0] && sb_state[0].shape[1] == sb_state[1].shape[1] &&
++         sb_state[0].leftover == sb_state[1].leftover && sb_state[0].InputIndex == sb_state[1].InputIndex &&
++         sb_state[0].InputPhase == sb_state[1].InputPhase)
++      {
++         OwlResampler::BufState keep;
++
++         FXres->GetBufState(FXsbuf[0], &keep);
++
++         if(FXres->PutBufState(FXsbuf[0], &sb_state[0]))
++         {
++            if(FXres->PutBufState(FXsbuf[1], &sb_state[1]))
++            {
++               for(unsigned y = 0; y < 2; y++)
++                  memcpy(FXCDDABufs[y]->Buf(), sb_cdda[y], sizeof(sb_cdda[y]));
++            }
++            else
++               FXres->PutBufState(FXsbuf[0], &keep);
++         }
++      }
++
+       clamp(&sbox.bigdiv, 1, 1365);
+       clamp(&sbox.smalldiv, 1, 8);
+ 
+diff --git a/mednafen/sound/OwlResampler.cpp b/mednafen/sound/OwlResampler.cpp
+index 8201001..1cfb246 100644
+--- a/mednafen/sound/OwlResampler.cpp
++++ b/mednafen/sound/OwlResampler.cpp
+@@ -586,6 +586,46 @@ void OwlResampler::ResetBufResampState(OwlBuffer* buf)
+  buf->InputPhase = 0;
+ }
+ 
++void OwlResampler::GetBufState(const OwlBuffer* buf, BufState* st) const
++{
++ st->shape[0] = NumCoeffs;
++ st->shape[1] = NumPhases;
++ st->accum = buf->accum;
++ st->filter_state[0] = buf->filter_state[0];
++ st->filter_state[1] = buf->filter_state[1];
++ st->debias = buf->debias;
++ st->leftover = buf->leftover;
++ st->InputIndex = buf->InputIndex;
++ st->InputPhase = buf->InputPhase;
++ // Raw words: the samples not yet used up are floats by now.
++ memcpy(st->words, buf->HRBuf, sizeof(st->words));
++}
++
++bool OwlResampler::PutBufState(OwlBuffer* buf, const BufState* st) const
++{
++ // A state from another resampling quality has another filter, and its
++ // place in the buffer means nothing to this one.
++ if(st->shape[0] != NumCoeffs || st->shape[1] != NumPhases)
++  return false;
++
++ if(st->leftover < 0 || st->leftover > (int32)OwlBuffer::HRBUF_LEFTOVER_PADDING)
++  return false;
++
++ if(st->InputPhase >= NumPhases || st->InputIndex > 65536)
++  return false;
++
++ buf->accum = st->accum;
++ buf->filter_state[0] = st->filter_state[0];
++ buf->filter_state[1] = st->filter_state[1];
++ buf->debias = st->debias;
++ buf->leftover = st->leftover;
++ buf->InputIndex = st->InputIndex;
++ buf->InputPhase = st->InputPhase;
++ memcpy(buf->HRBuf, st->words, sizeof(st->words));
++
++ return true;
++}
++
+ 
+ OwlResampler::~OwlResampler()
+ {
+diff --git a/mednafen/sound/OwlResampler.h b/mednafen/sound/OwlResampler.h
+index 7dc7b96..8afcbea 100644
+--- a/mednafen/sound/OwlResampler.h
++++ b/mednafen/sound/OwlResampler.h
+@@ -103,6 +103,29 @@ class OwlResampler
+ 	int32 Resample(OwlBuffer* in, const uint32 in_count, int16* out, const uint32 max_out_count);
+ 	void ResetBufResampState(OwlBuffer* buf);
+ 
++	// What a buffer carries from one Resample() to the next, for save
++	// states: its sums, where the resampler stands in it, and the words
++	// kept at its start (the input samples not yet used up, then the ends
++	// of the steps already drawn).
++	enum { BUFSTATE_WORDS = OwlBuffer::HRBUF_LEFTOVER_PADDING + OwlBuffer::HRBUF_OVERFLOW_PADDING };
++
++	struct BufState
++	{
++	 uint32 shape[2];	// The resampler's filter: taps and phases.
++	 int32 accum;
++	 int64 filter_state[2];
++	 int64 debias;
++	 int32 leftover;
++	 uint32 InputIndex;
++	 uint32 InputPhase;
++	 uint32 words[BUFSTATE_WORDS];
++	};
++
++	void GetBufState(const OwlBuffer* buf, BufState* st) const;
++	// False, and the buffer left as it is, if the state is not one this
++	// resampler could have left.
++	bool PutBufState(OwlBuffer* buf, const BufState* st) const;
++
+ 	// Get the InputRate / OutputRate ratio, expressed as a / b
+ 	void GetRatio(int32 *a, int32 *b)
+ 	{

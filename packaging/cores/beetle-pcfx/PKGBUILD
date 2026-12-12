@@ -1,16 +1,27 @@
 # Pinned upstream core, built separately from the MIT nibcase frontend.
-# NEC PC-FX; the player's own pcfx.rom is required. GPL-2.0 (COPYING).
+# NEC PC-FX; the player's own pcfx.rom is required. GPL-2.0 (COPYING). One patch:
+#   0001  a save state keeps what the sound buffers and the resampler carry from one frame
+#         to the next, each PSG and ADPCM channel's last level, and the few cycles the clock
+#         stands at between frames. Without them a loaded game's sound wasn't the saved
+#         one's, and a frame could come out a sample or two longer or shorter. States made
+#         before still load, and ones made now load in the unpatched core.
 pkgname=libretro-beetle-pcfx
 pkgver=20260904
-pkgrel=1
+pkgrel=2
 pkgdesc='Beetle PC-FX (NEC PC-FX) libretro core for nibOS'
 arch=(aarch64)
 url='https://github.com/libretro/beetle-pcfx-libretro'
 license=(GPL-2.0-only)
 depends=(gcc-libs)
 makedepends=(git)
-source=("pcfx::git+https://github.com/libretro/beetle-pcfx-libretro.git#commit=c1650bad5fbdcc3c3ccd45e29e3983e1ccf16cff")
-sha256sums=('SKIP')
+source=("pcfx::git+https://github.com/libretro/beetle-pcfx-libretro.git#commit=c1650bad5fbdcc3c3ccd45e29e3983e1ccf16cff"
+        0001-states-keep-the-sound-buffers.patch)
+sha256sums=('SKIP'
+            'e6ab9d9bb4c6a9f4068e7d5e9d6e438a4b991bc9917be0aea2f1f73f654b2878')
+prepare() {
+    cd "$srcdir/pcfx"
+    patch -Np1 -i "$srcdir/0001-states-keep-the-sound-buffers.patch"
+}
 build() {
     make -C "$srcdir/pcfx" platform=unix CC='gcc -mcpu=cortex-a55' CXX='g++ -mcpu=cortex-a55'
 }

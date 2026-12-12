@@ -24,10 +24,10 @@ game (the Atari 2600 aside); disc systems never do.
 | Master System | `SMS` | `.sms` | Gearsystem | GPL-3.0 | the same |
 | SG-1000 | `SG1000` | `.sg` | Gearsystem | GPL-3.0 | the same |
 | Atari Lynx | `LYNX` | `.lnx` | Handy | Zlib | `libretro-handy`, pinned bc55d46 |
-| PC Engine | `PCE` | `.pce` | Beetle PCE Fast | GPL-2.0 | `libretro-beetle-pce-fast` (Arch Linux ARM) |
+| PC Engine | `PCE` | `.pce` | Beetle PCE Fast | GPL-2.0 | `libretro-beetle-pce-fast-nibos`, pinned 4eee99c, patched |
 | PC Engine CD | `PCECD` | `.cue` (+ its tracks) `.chd` | Beetle PCE Fast | GPL-2.0 | the same |
 | PC Engine SuperGrafx | `SGFX` | `.sgx` `.pce` | Beetle SuperGrafx | GPL-2.0 | `libretro-beetle-supergrafx-nibos`, pinned 9c11dcd, patched |
-| PC-FX | `PCFX` | `.chd` `.cue` (+ its tracks) `.m3u` | Beetle PC-FX | GPL-2.0 | `libretro-beetle-pcfx`, pinned c1650ba |
+| PC-FX | `PCFX` | `.chd` `.cue` (+ its tracks) `.m3u` | Beetle PC-FX | GPL-2.0 | `libretro-beetle-pcfx`, pinned c1650ba, patched |
 | Neo Geo CD | `NEOCD` | `.chd` `.cue` (+ its tracks) | NeoCD | **Non-commercial** (its Z80; the rest LGPL-3.0, GPL-2.0-or-later, MIT) | `libretro-neocd`, pinned b1e04c7 |
 | Neo Geo Pocket (Color) | `NGP` | `.ngp` `.ngc` | Beetle NeoPop | GPL-2.0 | `libretro-beetle-ngp`, pinned a50d5ac |
 | WonderSwan (Color) | `WS` | `.ws` `.wsc` | Beetle Cygne | GPL-2.0 | `libretro-beetle-wswan`, pinned 4b01295 |

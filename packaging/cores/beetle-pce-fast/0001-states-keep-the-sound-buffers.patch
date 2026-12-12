@@ -1,0 +1,106 @@
+diff --git a/libretro.c b/libretro.c
+index f1655bc..7d9200a 100644
+--- a/libretro.c
++++ b/libretro.c
+@@ -1399,14 +1399,57 @@ void HuC_Power(void)
+ 
+ int StateAction(StateMem *sm, int load, int data_only)
+ {
++   /* Where the two sound buffers stand between frames: the fraction of an
++    * output sample left over, the high-pass filter's sum, and the ends of
++    * the steps already drawn that the next frame's samples are still to be
++    * read from. Without them a loaded game's sound was not the saved one's,
++    * and a frame could come out a sample longer or shorter. A state made
++    * before these were kept hasn't these names, and leaves the buffers as
++    * they are. */
++   uint64 sb_offset[2] = { 0, 0 };
++   int32 sb_accum[2] = { 0, 0 };
++   int32 sb_tail[2][blip_buffer_extra_];
++   int y;
++   int ret;
++
++   memset(sb_tail, 0, sizeof(sb_tail));
++   for(y = 0; y < 2; y++)
++   {
++      if(!sbuf[y].buffer)
++         continue;
++      sb_offset[y] = sbuf[y].offset;
++      sb_accum[y] = sbuf[y].reader_accum;
++      memcpy(sb_tail[y], sbuf[y].buffer, sizeof(sb_tail[y]));
++   }
++
++   {
+    SFORMAT StateRegs[] =
+    {
+       SFARRAY(BaseRAM, 8192),
+       SFVARN(PCEIODataBuffer, "PCEIODataBuffer"),
++      SFARRAY64N(sb_offset, 2, "sbuf_offset"),
++      SFARRAY32N(sb_accum, 2, "sbuf_accum"),
++      SFARRAY32N(sb_tail[0], blip_buffer_extra_, "sbuf_tail0"),
++      SFARRAY32N(sb_tail[1], blip_buffer_extra_, "sbuf_tail1"),
+       SFEND
+    };
+ 
+-   int ret = MDFNSS_StateAction(sm, load, data_only, StateRegs, "MAIN", false);
++   ret = MDFNSS_StateAction(sm, load, data_only, StateRegs, "MAIN", false);
++   }
++
++   if(load)
++   {
++      for(y = 0; y < 2; y++)
++      {
++         /* Between frames every whole sample has been read: only a
++          * fraction may be left. */
++         if(!sbuf[y].buffer || (sb_offset[y] >> BLIP_BUFFER_ACCURACY))
++            continue;
++         sbuf[y].offset = sb_offset[y];
++         sbuf[y].reader_accum = sb_accum[y];
++         memcpy(sbuf[y].buffer, sb_tail[y], sizeof(sb_tail[y]));
++      }
++   }
+ 
+    ret &= HuC6280_StateAction(sm, load, data_only);
+    ret &= VDC_StateAction(sm, load, data_only);
+diff --git a/mednafen/pce_fast/pcecd.c b/mednafen/pce_fast/pcecd.c
+index 6b7cc79..8b088fa 100644
+--- a/mednafen/pce_fast/pcecd.c
++++ b/mednafen/pce_fast/pcecd.c
+@@ -897,6 +897,11 @@ static int ADPCM_StateAction(StateMem *sm, int load, int data_only)
+ 
+       SFVAR(ad_sample),
+       SFVAR(ad_ref_index),
++
++      /* The level the ADPCM last put into the sound buffers, which its
++       * next step is drawn from, and the low-pass filter's memory. */
++      SFVAR(ADPCM.last_pcm),
++      SFVAR(ADPCM.lpf_accum),
+       SFEND
+    };
+ 
+diff --git a/mednafen/pce_fast/pcecd_drive.c b/mednafen/pce_fast/pcecd_drive.c
+index ecbd073..e9b98f4 100644
+--- a/mednafen/pce_fast/pcecd_drive.c
++++ b/mednafen/pce_fast/pcecd_drive.c
+@@ -1234,6 +1234,8 @@ int PCECD_Drive_StateAction(StateMem * sm, int load, int data_only, const char *
+   SFVAR(cdda.CDDAReadPos),
+   SFVAR(cdda.CDDAStatus),
+   SFVAR(cdda.CDDADiv),
++  /* The level each side of the CD's sound last put into the sound buffers. */
++  SFARRAY16N(cdda.last_sample, 2, "cdda.last_sample"),
+   SFVAR(read_sec_start),
+   SFVAR(read_sec),
+   SFVAR(read_sec_end),
+diff --git a/mednafen/pce_fast/psg.c b/mednafen/pce_fast/psg.c
+index 3c5c9c2..fbf12de 100644
+--- a/mednafen/pce_fast/psg.c
++++ b/mednafen/pce_fast/psg.c
+@@ -680,6 +680,9 @@ int PCEFast_PSG_StateAction(PCEFast_PSG *psg, StateMem *sm, int load, int data_o
+          SFVARN(pt->noisecount, "noisecount"),
+          SFVARN(pt->lfsr, "lfsr"),
+          SFARRAY32N(pt->vl, 2, "vl"),
++         /* The level the channel last put into the sound buffers: its
++          * next step is drawn from it. */
++         SFARRAY32N(pt->blip_prev_samp, 2, "blip_prev_samp"),
+          SFEND
+       };
+       tmpstr[3] = '0' + ch;

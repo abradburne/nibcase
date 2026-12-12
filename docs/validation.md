@@ -1374,3 +1374,76 @@ became 0.4.0).
   Cycle1ShadeTriangle and HelloWorldRDP give on softpipe), and in the player: it draws its
   background and nothing on it. So the fault is older than the patch, and the earlier note
   that this test draws was its speed, not its picture. Not looked into.
+
+## Save states that keep the sound: PC Engine, PC Engine CD and PC-FX (2026-12-12)
+
+Build machine only (the ARM VM): **nothing here was run on the RG DS+.** Beetle PCE Fast and
+Beetle PC-FX had the gap the SuperGrafx core had, and each now carries a patch
+(`packaging/cores/beetle-pce-fast/`, `packaging/cores/beetle-pcfx/`). No System Card and no
+PC-FX BIOS was at hand, so each CD system was run with a test program of our own (or HuC's)
+standing where the firmware would, in a folder of its own given to `--bios`; **no game on CD
+was run on either system.**
+
+- **PC Engine and PC Engine CD, Beetle PCE Fast.** The state lacked the two sound buffers'
+  fraction of a sample, filter sum and steps still to be read, each PSG channel's last level,
+  and on the CD side the ADPCM's last level and low-pass filter memory and the CD audio's last
+  level on each side. `libretro-beetle-pce-fast-nibos` 20261023-1 (the commit of Arch Linux
+  ARM's `libretro-beetle-pce-fast` 20261023, 4eee99c, with the patch) keeps them. Three
+  programs: `pce-sound.pce` (the HuCard of the SuperGrafx check); HuC's ADPCM tester
+  (`examples/asm/elmer/rom-core-okitest`, which plays samples through the ADPCM chip) as the
+  System Card with its own data disc; and `tools/pce-cd-sound.c` as the System Card, which
+  tells the drive to play the second track of the disc `tools/pce-cd-disc.py` writes (a
+  sawtooth and noise). `--frames 1800 --state-check`, but 120 for the ADPCM tester, whose
+  samples have ended by 1800:
+
+  | Program | Arch Linux ARM's 20261023 | 20261023-1 here |
+  |---|---|---|
+  | pce-sound.pce (`--system PCE`) | `audio_match=false, audio_samples=14744/14742, first_audio_difference=Some(0)` | `state-check: video and audio continuation match` |
+  | ADPCM tester (`--system PCECD`, 120 frames) | `audio_match=false, audio_samples=14744/14742, first_audio_difference=Some(0)` | `state-check: video and audio continuation match` |
+  | CD audio (`--system PCECD`) | `audio_match=false, audio_samples=14744/14742, first_audio_difference=Some(0)` | `state-check: video and audio continuation match` |
+
+  The patched core matches for all three at 1, 7, 600, 1800, 1801, 3600 and 4321 frames, the
+  ADPCM tester also at 60, 120 and 200 and at those with the core's ADPCM low-pass option on.
+  The frames' own hashes are the stock core's. That the CD names matter: a build with the
+  buffers and the PSG levels kept and not the CD ones still failed while the ADPCM played
+  (`audio_samples=14744/14744, first_audio_difference=Some(12)` at 60, 120 and 200 frames,
+  low-pass on or off) and while the CD audio played (`first_audio_difference=Some(4)` or
+  `Some(2)` at 60, 300, 1800 and 3000).
+- **PC-FX, Beetle PC-FX.** Its sound goes through a resampler of its own, and the state lacked
+  what that carries from one frame to the next (the buffer's sum, its place and phase in the
+  input, the input samples not yet used up, the filter that removes the level's drift, the
+  steps that reach past the frame's end), each PSG and ADPCM channel's last level, and the
+  count its clock stands at between frames (0 to 11 cycles, which decides now and then
+  whether a frame holds one more input sample). `libretro-beetle-pcfx` 20260904-2 keeps them.
+  `tools/pcfx-sound.py` writes a megabyte that stands where the BIOS would and holds three PSG
+  channels sounding (two square waves and noise; the picture stays black); the other run is
+  the megabyte of zeros used before, which is silent. Any `.cue` starts the core; a blank one
+  here. `--system PCFX --frames 1801 --state-check`:
+
+  | BIOS stand-in | 20260904-1 | 20260904-2 |
+  |---|---|---|
+  | pcfx-sound | `audio_match=false, audio_samples=14744/14742, first_audio_difference=Some(0)` | `state-check: video and audio continuation match` |
+  | zeros (silent) | `audio_match=false, audio_samples=14744/14742, first_audio_difference=None` | `state-check: video and audio continuation match` |
+
+  The patched core matches for both at 1, 7, 600, 1800, 1801, 3600 and 4321 frames, and for
+  the sounding one with the core's Sound Quality at 0 and at 5. With the buffers and levels
+  kept and not the clock's count, the silent run still failed at 1801 frames
+  (`audio_samples=14744/14742`) and passed at the others. The resampler's part of a state is
+  taken only at the Sound Quality it was saved at: a state saved at 3 and loaded at 5 loads,
+  and its sound settles as the unpatched core's does.
+- **A state loaded in another process**, before the first frame as the resume point is and
+  after 37 frames (the script of the section above, the state saved at 600 frames for the
+  HuCard and the PC-FX, 300 for the CD audio, 120 for the ADPCM, and 1801 for the PC-FX too):
+  each patched core gives the saved run's next ten frames byte for byte; each unpatched core
+  differs. Neither core needs the SuperGrafx patch's wait: both make their buffers when the
+  game is loaded.
+- **Old and new states.** A state the unpatched core saved loads in the patched one, and one
+  the patched core saved loads in the unpatched one, on each sounding program above; the sound after
+  either is the unpatched core's (it differs from the saved run's as before). A PCE Fast
+  state grows by 391 bytes (463 with a CD), a PC-FX state by 66,649 (to 3,689,509).
+- **Not checked:** anything on the device, or by ear; any game, HuCard or CD; a real System
+  Card or PC-FX BIOS; a `.chd`; the Arcade Card; CD audio fading or paused; the PC-FX's ADPCM
+  (its last levels are kept by reading the code alone) and its CD audio (the steps past the
+  frame's end are kept by reading alone; the rest of the CD audio's state was already kept);
+  installing `libretro-beetle-pce-fast-nibos` over Arch Linux ARM's package, which it
+  conflicts with (pacman has to be let remove that one, as for the SuperGrafx core).
