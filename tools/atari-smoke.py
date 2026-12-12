@@ -7,7 +7,7 @@ continuation, not game compatibility or worst-case performance. No game code or 
 included. Sources are listed in docs/provenance.md. Output ROMs are temporary test artefacts,
 never packaged.
 
-    python3 tools/atari-smoke.py OUT_DIR    # writes Smoke.a26 and Smoke.a78
+    python3 tools/atari-smoke.py OUT_DIR    # writes Smoke.a26, Smoke.a78, SmokePokey.a78
 """
 import pathlib
 import struct
@@ -73,6 +73,8 @@ VSYNC, VBLANK, WSYNC = 0x00, 0x01, 0x02
 COLUPF, COLUBK, CTRLPF, PF1, PF2 = 0x08, 0x09, 0x0A, 0x0E, 0x0F
 INPT4, AUDC0, AUDF0, AUDV0 = 0x0C, 0x15, 0x17, 0x19
 SWCHA = 0x280
+# A cartridge's POKEY at $450, as the A78 header names it: AUDF1, AUDC1, AUDF2, AUDC2, ...
+POKEY, POKEY_AUDCTL = 0x450, 0x458
 
 
 def atari2600():
@@ -149,11 +151,12 @@ MSTAT, DPPH, DPPL, OFFSET, CTRL = 0x28, 0x2C, 0x30, 0x38, 0x3C
 LIST = 0x1800  # the middle zones' display list, in RAM so the block can move
 
 
-def atari7800():
+def atari7800(pokey=False):
     """A 32K cartridge at $8000 with its A78 header. A display list list of sixteen 16-line
     zones; the middle ones show one 16-pixel block (160A, three colours) whose place is the
     frame's number. The background is the frame's number too, and the block's first colour
-    the joystick's port."""
+    the joystick's port. With `pokey` the header names a POKEY at $450, which plays a tone
+    whose pitch is the frame's number and a noise under it."""
     a = Asm(0x8000)
     a.op(0x78, 0xD8)
     a.lda(0x07)
@@ -182,6 +185,15 @@ def atari7800():
     a.sta(AUDC0)
     a.lda(1)
     a.sta(AUDV0)
+    if pokey:
+        a.lda(0)
+        a.sta(POKEY_AUDCTL)  # four plain channels, the 17-bit noise
+        a.lda(0xA3)
+        a.sta(POKEY + 1)  # AUDC1: a pure tone, volume 3
+        a.lda(0x40)
+        a.sta(POKEY + 2)  # AUDF2
+        a.lda(0x02)
+        a.sta(POKEY + 3)  # AUDC2: noise (the 5-bit and 17-bit counters), volume 2
     a.label('first')
     a.op(0x24, MSTAT)  # BIT MSTAT: bit 7 set in vertical blank
     a.branch(BPL, 'first')
@@ -201,6 +213,8 @@ def atari7800():
     a.sta(LIST + 3)  # the block's column
     a.op(0x4A, 0x4A)
     a.sta(AUDF0)
+    if pokey:
+        a.sta(POKEY)  # AUDF1
     a.lda_abs(SWCHA)
     a.sta(P0C1)
     a.jmp('frame')
@@ -221,6 +235,7 @@ def atari7800():
     header[1:17] = b'ATARI7800'.ljust(16, b'\0')
     header[17:49] = b'NIBCASE SMOKE'.ljust(32, b'\0')
     header[49:53] = struct.pack('>I', len(rom))
+    header[54] = 0x40 if pokey else 0  # the cartridge's hardware: a POKEY at $450
     header[55] = header[56] = 1  # joysticks
     header[100:128] = b'ACTUAL CART DATA STARTS HERE'
     return bytes(header + rom)
@@ -231,6 +246,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     (out / 'Smoke.a26').write_bytes(atari2600())
     (out / 'Smoke.a78').write_bytes(atari7800())
+    (out / 'SmokePokey.a78').write_bytes(atari7800(pokey=True))
 
 
 if __name__ == '__main__':

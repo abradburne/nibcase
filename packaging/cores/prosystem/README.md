@@ -11,3 +11,11 @@ hardware), or `.bin` there, or zipped. No ROMs or firmware are distributed.
 - **Buttons:** B and A are the pad's left and right buttons; Start is Pause, Select is Select
   and X is Reset; L and R are the left and right difficulty switches. The Play page lists them.
 - **Saves:** states. The core offers no battery memory to keep.
+- **The patch** (`0001-states-keep-the-sound-chips.patch`): the core's ordinary save state held
+  the processor and memory and nothing of the sound chips, so a loaded game's tone or noise went
+  on from wherever the chips happened to stand (the core keeps them only in the "fast" states a
+  frontend asks for run-ahead, which aren't for files). A state now ends with 140 bytes more:
+  the TIA's and POKEY's registers, dividers and polynomial counters, and the low pass filter's
+  last sample. A state made before the patch still loads, its sound as before; one made with it
+  doesn't load in an unpatched core. Not kept, as before: the RIOT's timer, the cycles left over
+  from the last line, and where a BupChip tune had reached (it starts again from its beginning).
