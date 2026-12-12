@@ -26,7 +26,7 @@ game (the Atari 2600 aside); disc systems never do.
 | Atari Lynx | `LYNX` | `.lnx` | Handy | Zlib | `libretro-handy`, pinned bc55d46 |
 | PC Engine | `PCE` | `.pce` | Beetle PCE Fast | GPL-2.0 | `libretro-beetle-pce-fast` (Arch Linux ARM) |
 | PC Engine CD | `PCECD` | `.cue` (+ its tracks) `.chd` | Beetle PCE Fast | GPL-2.0 | the same |
-| PC Engine SuperGrafx | `SGFX` | `.sgx` `.pce` | Beetle SuperGrafx | GPL-2.0 | `libretro-beetle-supergrafx` (Arch Linux ARM) |
+| PC Engine SuperGrafx | `SGFX` | `.sgx` `.pce` | Beetle SuperGrafx | GPL-2.0 | `libretro-beetle-supergrafx-nibos`, pinned 9c11dcd, patched |
 | PC-FX | `PCFX` | `.chd` `.cue` (+ its tracks) `.m3u` | Beetle PC-FX | GPL-2.0 | `libretro-beetle-pcfx`, pinned c1650ba |
 | Neo Geo CD | `NEOCD` | `.chd` `.cue` (+ its tracks) | NeoCD | **Non-commercial** (its Z80; the rest LGPL-3.0, GPL-2.0-or-later, MIT) | `libretro-neocd`, pinned b1e04c7 |
 | Neo Geo Pocket (Color) | `NGP` | `.ngp` `.ngc` | Beetle NeoPop | GPL-2.0 | `libretro-beetle-ngp`, pinned a50d5ac |
@@ -43,7 +43,7 @@ game (the Atari 2600 aside); disc systems never do.
 | Pokémon Mini | `POKE` | `.min` | PokeMini | GPL-3.0 | `libretro-pokemini`, pinned 132111b |
 | Watara Supervision | `SUPERVISION` | `.sv` `.bin` | Potator | Public domain (Unlicense) | `libretro-potator`, pinned 227c5f6 |
 | Atari 2600 | `A2600` | `.a26` `.bin` | Stella | GPL-2.0-or-later | `libretro-stella`, pinned c4016ea (Stella 7.0c) |
-| Atari 7800 | `A7800` | `.a78` `.bin` | ProSystem | GPL-2.0-or-later | `libretro-prosystem`, pinned 8a88014 |
+| Atari 7800 | `A7800` | `.a78` `.bin` | ProSystem | GPL-2.0-or-later | `libretro-prosystem`, pinned 8a88014, patched |
 | ColecoVision | `COLECO` | `.col` `.rom` `.bin` | Gearcoleco | GPL-3.0 | `libretro-gearcoleco`, pinned c6412a6 |
 | Intellivision | `INTV` | `.int` `.bin` `.rom` | FreeIntv | GPL-2.0-or-later | `libretro-freeintv`, pinned 23fdc03 |
 | Vectrex | `VECTREX` | `.vec` `.gam` `.bin` | vecx | GPL-3.0; **non-commercial** as built (the Vectrex's system ROM is in it) | `libretro-vecx`, pinned dccff54 |

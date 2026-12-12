@@ -1237,3 +1237,69 @@ was tried) a 3D game runs at about a third of full speed on Yabause and about ha
 YabaSanshiro, so neither core's `nibcase-` package is built. Also seen: without a BIOS
 YabaSanshiro stops ("missing the bios") and Yabause runs on its own; `nibcase-test` crashes
 (signal 11) as Yabause is unloaded, after its results are printed.
+
+## Save states that keep the sound: Atari 7800 and SuperGrafx (2026-12-12)
+
+Build machine only (the ARM VM): **nothing here was run on the RG DS+.** Both faults of the
+table above were the cores', not the check's, which is unchanged; each core now carries a patch
+(`packaging/cores/prosystem/`, `packaging/cores/beetle-supergrafx/`).
+
+- **Atari 7800, ProSystem.** The state the core writes to a file (49,221 bytes) held the
+  processor and memory and none of the TIA or POKEY: their registers, dividers and polynomial
+  counters stayed as the running game had left them (it keeps them only in "fast" states,
+  which a frontend asks for run-ahead and nibcase doesn't). `libretro-prosystem` 20260822-2
+  adds them, and the low pass filter's last sample, in 140 bytes after the old state.
+  `Smoke.a78` and a new `SmokePokey.a78` (`tools/atari-smoke.py`: the same cart with a POKEY at
+  $450 playing a tone and noise), `nibcase-test --bench CORE ROM --system A7800 --frames 1800
+  --state-check`:
+
+  | Cart | 20260822-1 | 20260822-2 |
+  |---|---|---|
+  | Smoke.a78 | `video_match=true, audio_match=false, audio_samples=10480/10480, first_audio_difference=Some(6)` | `state-check: video and audio continuation match` |
+  | SmokePokey.a78 | `video_match=true, audio_match=false, audio_samples=10480/10480, first_audio_difference=Some(0)` | `state-check: video and audio continuation match` |
+
+  Both carts the same at 1, 7, 600, 1801, 3600 and 4321 frames, and at each with the core's
+  low pass filter on (`--option prosystem_low_pass_filter=enabled`; before, `Smoke.a78`
+  differed from sample 0 with it). The frames' own video and audio hashes are the old core's.
+  A resume state the old core wrote loads in the new one (the player, headless); the new one's
+  is refused by the old core ("core rejected the save state"), which then starts the game
+  afresh.
+- **SuperGrafx, Beetle SuperGrafx.** What failed at 1800 frames and passed at 600 was the sound:
+  `video_match=true, audio_match=false, audio_samples=14744/14742,
+  first_audio_difference=None` (at 3600 frames `14742/14744`). The test program is silent, so
+  only the count could differ: the state didn't hold the fraction of an output sample the
+  core's sound buffers carry from one frame to the next, and ten frames after a load could be
+  one sample longer or shorter than the same ten without it; at 600 frames the two fractions
+  happened to give the same count. This is the "2 samples off in 10 frames" noted above for
+  this core, Beetle PCE Fast and Beetle PC-FX. With a program that sounds
+  (`tools/pce-sound.c`, built with HuC: a square wave whose pitch follows the frame, and
+  noise) the stock core's sound differed after every load, from the first sample: the state
+  also lacked the filter's sum, the steps still to be read from the buffers and each PSG
+  channel's last level. `libretro-beetle-supergrafx-nibos` 20261006-1 (the same commit as Arch
+  Linux ARM's package, 9c11dcd, with the patch) keeps all four. `--system SGFX --frames 1800
+  --state-check`:
+
+  | Program | Arch Linux ARM's 20261006 | 20261006-1 here |
+  |---|---|---|
+  | sgx_test.sgx (silent) | `audio_samples=14744/14742, first_audio_difference=None` | `state-check: video and audio continuation match` |
+  | pce-sound, as `.sgx` and as `.pce` | `audio_samples=14744/14742, first_audio_difference=Some(0)` | `state-check: video and audio continuation match` |
+
+  All three the same at 1, 7, 600, 1801, 3600 and 4321 frames (the stock core fails the
+  sounding program at each of 600, 1800 and 3600). The frames' own hashes are the stock core's.
+  Resume states pass between the two cores in both directions (the player, headless: the frame
+  counter on screen goes on from the state's each time).
+- **A state loaded in another process**, as the resume point is (`--state-check` loads in the
+  process that saved): a script that drives the core's library directly saved a state after 300
+  and after 1800 frames and kept the next ten frames' sound; a new process loaded the state
+  before its first frame, and another after five frames, and ran ten. Both patched cores give
+  the saved run's sound byte for byte each time (`SmokePokey.a78`, 20,960 bytes; pce-sound,
+  29,488 and 29,484); both unpatched cores differ within the first sample. The SuperGrafx
+  core's buffers don't exist before the first frame, so its patch holds what the state had
+  until that frame has made them.
+- **Not checked:** anything on the device, or by ear; a commercial game on either system;
+  installing `libretro-beetle-supergrafx-nibos` over Arch Linux ARM's package, which it
+  conflicts with (pacman has to be let remove that one); a
+  PAL 7800 cart; ProSystem's RIOT timer, the cycles it carries between lines and its BupChip
+  music, none of which its state holds (the patch's README); the SuperGrafx core's CD sound,
+  which nibcase doesn't use. Beetle PCE Fast and Beetle PC-FX, Arch Linux ARM's and the pinned
+  build, have the same sound buffers and are as they were.

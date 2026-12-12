@@ -225,7 +225,9 @@ package_nibcase-vecx() {
 
 package_nibcase-beetle-supergrafx() {
     pkgdesc='SuperGrafx core for nibcase and automatic DSlot integration'
-    depends=(nibcase libretro-beetle-supergrafx)
+    # The pinned build by name: Arch Linux ARM's libretro-beetle-supergrafx hasn't the patch
+    # that keeps the sound in a save state (packaging/cores/beetle-supergrafx).
+    depends=(nibcase libretro-beetle-supergrafx-nibos)
     license=(GPL-2.0-only)
     install -Dm644 "$_root/packaging/cores/beetle-supergrafx/README.md" "$pkgdir/usr/share/doc/nibcase-beetle-supergrafx/README.md"
 }

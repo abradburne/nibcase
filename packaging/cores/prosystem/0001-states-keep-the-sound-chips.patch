@@ -1,0 +1,208 @@
+diff --git a/core/libretro.c b/core/libretro.c
+index c6fd112..4f62b79 100644
+--- a/core/libretro.c
++++ b/core/libretro.c
+@@ -63,6 +63,12 @@ static int32_t low_pass_prev           = 0; /* Previous sample */
+ /* Save state info */
+ #define SAVE_STATE_SIZE                49221
+ #define FAST_SAVE_STATE_SIZE           83968
++/* What a state of SAVE_STATE_SIZE leaves out, kept after it: the TIA's and POKEY's
++ * registers, dividers and polynomial counters, and the low pass filter's last sample.
++ * Without them a loaded game's sound went on from wherever the chips happened to stand.
++ * A state of the old size still loads, its sound as before. Fast states are as they were. */
++#define SOUND_STATE_SIZE               140
++#define SOUND_STATE_MAGIC              "SND1"
+ static bool fast_savestates;
+ 
+ static retro_log_printf_t log_cb;
+@@ -431,31 +437,186 @@ bool get_fast_savestates(void)
+    }
+ }
+ 
++static void sound_state_put8(uint8_t **p, uint8_t data)
++{
++   *(*p)++ = data;
++}
++
++static void sound_state_put32(uint8_t **p, uint32_t data)
++{
++   int i;
++   for (i = 0; i < 4; i++)
++      *(*p)++ = (uint8_t)(data >> (i * 8));
++}
++
++static uint8_t sound_state_get8(const uint8_t **p)
++{
++   return *(*p)++;
++}
++
++static uint32_t sound_state_get32(const uint8_t **p)
++{
++   int i;
++   uint32_t data = 0;
++   for (i = 0; i < 4; i++)
++      data |= (uint32_t)*(*p)++ << (i * 8);
++   return data;
++}
++
++/* The sample buffers aren't kept: a state is made between frames, and each frame
++ * fills them from their start (the two counters into them are kept all the same). */
++static void sound_state_save(uint8_t *p)
++{
++   int i;
++
++   memcpy(p, SOUND_STATE_MAGIC, 4);
++   p += 4;
++
++   for (i = 0; i < 2; i++)
++   {
++      sound_state_put8(&p, tia_volume[i]);
++      sound_state_put8(&p, tia_counterMax[i]);
++      sound_state_put8(&p, tia_counter[i]);
++      sound_state_put8(&p, tia_audc[i]);
++      sound_state_put8(&p, tia_audf[i]);
++      sound_state_put8(&p, tia_audv[i]);
++      sound_state_put32(&p, tia_poly4Cntr[i]);
++      sound_state_put32(&p, tia_poly5Cntr[i]);
++      sound_state_put32(&p, tia_poly9Cntr[i]);
++   }
++   sound_state_put32(&p, tia_soundCntr);
++
++   sound_state_put32(&p, pokey_soundCntr);
++   for (i = 0; i < 4; i++)
++   {
++      sound_state_put8(&p, pokey_audf[i]);
++      sound_state_put8(&p, pokey_audc[i]);
++      sound_state_put8(&p, pokey_output[i]);
++      sound_state_put8(&p, pokey_outVol[i]);
++      sound_state_put32(&p, pokey_divideMax[i]);
++      sound_state_put32(&p, pokey_divideCount[i]);
++   }
++   sound_state_put8(&p, pokey_audctl);
++   sound_state_put8(&p, pokey_skctl);
++   sound_state_put8(&p, pokey_filterSample[0]);
++   sound_state_put8(&p, pokey_filterSample[1]);
++   sound_state_put32(&p, pokey_poly17Size);
++   sound_state_put32(&p, pokey_polyAdjust);
++   sound_state_put32(&p, pokey_poly04Cntr);
++   sound_state_put32(&p, pokey_poly05Cntr);
++   sound_state_put32(&p, pokey_poly17Cntr);
++   sound_state_put32(&p, pokey_sampleMax);
++   sound_state_put32(&p, pokey_sampleCount[0]);
++   sound_state_put32(&p, pokey_sampleCount[1]);
++   sound_state_put32(&p, pokey_baseMultiplier);
++
++   sound_state_put32(&p, (uint32_t)low_pass_prev);
++}
++
++static bool sound_state_load(const uint8_t *p)
++{
++   int i;
++
++   if (memcmp(p, SOUND_STATE_MAGIC, 4) != 0)
++      return false;
++   p += 4;
++
++   for (i = 0; i < 2; i++)
++   {
++      tia_volume[i]     = sound_state_get8(&p);
++      tia_counterMax[i] = sound_state_get8(&p);
++      tia_counter[i]    = sound_state_get8(&p);
++      tia_audc[i]       = sound_state_get8(&p);
++      tia_audf[i]       = sound_state_get8(&p);
++      tia_audv[i]       = sound_state_get8(&p);
++      tia_poly4Cntr[i]  = sound_state_get32(&p);
++      tia_poly5Cntr[i]  = sound_state_get32(&p);
++      tia_poly9Cntr[i]  = sound_state_get32(&p);
++   }
++   tia_soundCntr = sound_state_get32(&p);
++
++   pokey_soundCntr = sound_state_get32(&p);
++   for (i = 0; i < 4; i++)
++   {
++      pokey_audf[i]        = sound_state_get8(&p);
++      pokey_audc[i]        = sound_state_get8(&p);
++      pokey_output[i]      = sound_state_get8(&p);
++      pokey_outVol[i]      = sound_state_get8(&p);
++      pokey_divideMax[i]   = sound_state_get32(&p);
++      pokey_divideCount[i] = sound_state_get32(&p);
++   }
++   pokey_audctl          = sound_state_get8(&p);
++   pokey_skctl           = sound_state_get8(&p);
++   pokey_filterSample[0] = sound_state_get8(&p);
++   pokey_filterSample[1] = sound_state_get8(&p);
++   pokey_poly17Size      = sound_state_get32(&p);
++   pokey_polyAdjust      = sound_state_get32(&p);
++   pokey_poly04Cntr      = sound_state_get32(&p);
++   pokey_poly05Cntr      = sound_state_get32(&p);
++   pokey_poly17Cntr      = sound_state_get32(&p);
++   pokey_sampleMax       = sound_state_get32(&p);
++   pokey_sampleCount[0]  = sound_state_get32(&p);
++   pokey_sampleCount[1]  = sound_state_get32(&p);
++   pokey_baseMultiplier  = sound_state_get32(&p);
++
++   low_pass_prev = (int32_t)sound_state_get32(&p);
++
++   /* These index the chips' tables and buffers: none may leave its range, whatever
++    * the file says (the sizes are Tia.c's and Pokey.c's own). */
++   for (i = 0; i < 2; i++)
++   {
++      tia_poly4Cntr[i] %= 15;
++      tia_poly5Cntr[i] %= 31;
++      tia_poly9Cntr[i] %= 511;
++   }
++   if (tia_soundCntr >= tia_size)
++      tia_soundCntr = 0;
++   if (pokey_soundCntr + 2 > pokey_size)
++      pokey_soundCntr = 0;
++   if (pokey_poly17Size != 511)
++      pokey_poly17Size = 131071;
++   pokey_poly04Cntr %= 15;
++   pokey_poly05Cntr %= 31;
++   pokey_poly17Cntr %= pokey_poly17Size;
++   return true;
++}
++
+ size_t retro_serialize_size(void) 
+ {
+    fast_savestates = get_fast_savestates();
+    if (fast_savestates)
+       return FAST_SAVE_STATE_SIZE;
+    else
+-      return SAVE_STATE_SIZE;
++      return SAVE_STATE_SIZE + SOUND_STATE_SIZE;
+ }
+ 
+ bool retro_serialize(void *data, size_t size)
+ {
+    fast_savestates = get_fast_savestates();
+-   if ((fast_savestates && size != FAST_SAVE_STATE_SIZE) || (!fast_savestates && size != SAVE_STATE_SIZE))
++   if ((fast_savestates && size != FAST_SAVE_STATE_SIZE) || (!fast_savestates && size != SAVE_STATE_SIZE + SOUND_STATE_SIZE))
+       return false;
+ 
++   if (!fast_savestates)
++      sound_state_save((uint8_t*)data + SAVE_STATE_SIZE);
++
+    return prosystem_Save((char*)data, fast_savestates);
+ }
+ 
+ bool retro_unserialize(const void *data, size_t size)
+ {
+    fast_savestates = get_fast_savestates();
+-   if ((fast_savestates && size != FAST_SAVE_STATE_SIZE) || (!fast_savestates && size != SAVE_STATE_SIZE))
++   /* A state from before the sound was kept is SAVE_STATE_SIZE long. */
++   if ((fast_savestates && size != FAST_SAVE_STATE_SIZE) ||
++       (!fast_savestates && size != SAVE_STATE_SIZE && size != SAVE_STATE_SIZE + SOUND_STATE_SIZE))
++      return false;
++
++   if (!prosystem_Load((const char*)data, fast_savestates))
+       return false;
+ 
+-   return prosystem_Load((const char*)data, fast_savestates);
++   if (!fast_savestates && size == SAVE_STATE_SIZE + SOUND_STATE_SIZE)
++      return sound_state_load((const uint8_t*)data + SAVE_STATE_SIZE);
++
++   return true;
+ }
+ 
+ void retro_cheat_reset(void)
