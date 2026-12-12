@@ -1206,8 +1206,8 @@ budget is 16.7 ms. Headless is `nibcase-test --bench CORE ROM --frames 1800`; th
   BIOS or a game that wasn't to hand). No commercial game was run on any system above but the
   Saturn, so a real game's speed, the sound by ear, the buttons and the stick are unchecked.
 - **Unexplained:** vecx's headless time on the GPU; Stella printing "File open/read error" as
-  it starts (the cart then runs); N64NICCC's frame 720, which is black on the device and in
-  the build machine.
+  it starts (the cart then runs). N64NICCC's black frame 720 is explained below: the demo had
+  stopped after its first triangle, so its times in the table are a stopped program's.
 - **Nintendo 64:** the core's OpenGL ES default, legacy blending, drew flat-filled triangles
   black; `mupen64plus-EnableLegacyBlending=False` is nibcase's default for it, at the same
   12 ms on the cube test. A GPU core's alpha no longer reaches the panel (the N64 core leaves
@@ -1220,6 +1220,49 @@ budget is 16.7 ms. Headless is `nibcase-test --bench CORE ROM --frames 1800`; th
 - **Arduboy:** every resume state is about 17 MB; how long that takes to write on a slow card
   wasn't timed. (Since `libretro-ardens` 0.25.15-2 a state is about 100 KB: "Arduboy: small
   states", below the Arduboy section.)
+
+### Nintendo 64: N64NICCC's black picture (2026-12-12)
+
+**Build machine only** (softpipe, Mesa 26.2.4; llvmpipe still crashes on the RDP programs).
+The core package is `libretro-mupen64plus-next-nibos` 20261124-2; nibcase is unchanged.
+
+- **The fault:** the demo (256 x 200, two buffers) sends each polygon to the RDP as a list of
+  its own, written to `DPC_START` and `DPC_END` from the CPU as KSEG0 addresses, then waits
+  until `DPC_CURRENT` equals the end address masked to 24 bits. The core gave the registers
+  back as written (`0x80...`), so the wait never ended: with a print in GLideN64, 20 frames
+  gave one `SetColorImage`, one triangle and no change of `VI_ORIGIN`. The picture shown was
+  the other, empty buffer. Not a dark moment and not an option: legacy blending, both copy
+  settings, native resolution, cxd4's RSP and the interpreter all stayed black (4:3 Resolution
+  320x240 and native resolution showed memory that isn't the picture at its edges).
+- **The fix:** `0001-rdp-24-bit-command-registers.patch`: the CPU reads the three registers
+  24 bits wide with the low three zero, as the console has them. Upstream mupen64plus-core has
+  the fault too.
+- **Before and after**, `nibcase-test --bench CORE N64NICCC.N64 --system N64 --frames N --frame
+  PNG`, every 60 frames to 3000, 4:3 Resolution 320x240 to keep softpipe's time down: with
+  20261124-1 all 50 frames are the empty buffer; with 20261124-2 all 50 are the demo's scenes,
+  the Oxygene logo (yellow letters on black, as in the author's own picture) at frame 1680,
+  and the opening scenes again from frame 1800 (frame 1920 is frame 120's blue tunnel). At
+  the default 640x480: frame 120 was `video=742a0703fa4da325` (black) and is the blue tunnel,
+  `video=045e725e120e651e`; frames 120 and 720 each "video and audio continuation match".
+- **The player** (`nibcase --frames 240 --screenshot`, SDL's dummy drivers): black before, the
+  tunnel on the top panel after; exit 0 both times. The stopped demo's `.auto.state`, written
+  by 20261124-1, resumed with 20261124-2 and went on drawing.
+- **The other test programs**, 120 frames at the defaults with `--state-check`, old core and
+  new: the same `video=` each (CubeFillTriangle `d488a4a7dd7f6d71`, its cubes in colours;
+  Cycle1ShadeTriangle, Cycle1TextureTriangle and HelloWorldRDP `bd8cde6eea2a66e5`, which on
+  softpipe is yellow alone with either core; HelloWorldCPU `b1c5471c45bfc325`; InputRDP
+  `a0020a9d2d180d41`), every one matching.
+- **Speed:** the demo now draws every polygon, each a list and a draw call of its own. On
+  softpipe at 640x480 its p50 is 645 ms a frame where the cube test's is 354 ms (26 ms while
+  it was stopped); at 320x240, 116 ms and 95 ms. **Its 8 ms and 28.9 ms on the device were
+  the stopped demo's: time it again there.** The patch itself is one comparison on a read of
+  an RDP register; the other programs' times are as they were.
+- **Seen and left:** the picture has a black strip at its left and bottom edges at 640x480
+  (the cube test too, with either core), and at 4:3 Resolution 320x240 the strip holds a few
+  pixels that change from run to run (the cube too, with either core): the core's own handling
+  of the edge of the console's picture.
+- **Not checked:** anything on the device (the picture on Panfrost, the time); the textured
+  and shaded triangles' pictures, which softpipe doesn't draw with either core.
 
 ### Saturn: too slow, held back
 

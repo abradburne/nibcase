@@ -1,0 +1,20 @@
+diff --git a/mupen64plus-core/src/device/rcp/rdp/rdp_core.c b/mupen64plus-core/src/device/rcp/rdp/rdp_core.c
+index 3063aa1b..589b7380 100644
+--- a/mupen64plus-core/src/device/rcp/rdp/rdp_core.c
++++ b/mupen64plus-core/src/device/rcp/rdp/rdp_core.c
+@@ -87,6 +87,15 @@ void read_dpc_regs(void* opaque, uint32_t address, uint32_t* value)
+     uint32_t reg = dpc_reg(address);
+ 
+     *value = dp->dpc_regs[reg];
++
++    /* nibOS: DPC_START, DPC_END and DPC_CURRENT are 24 bits wide on the console, their low
++     * three bits zero. They are kept here as written (a KSEG0 or KSEG1 address, 0x80... or
++     * 0xa0...), and the video plugin copies the end into DPC_CURRENT, so a program that
++     * waits for DPC_CURRENT to reach the end address it wrote, masked to 24 bits, waited
++     * for ever. Masked as the CPU reads them: what the plugins and save states hold is
++     * unchanged. */
++    if (reg == DPC_START_REG || reg == DPC_END_REG || reg == DPC_CURRENT_REG)
++        *value &= UINT32_C(0x00fffff8);
+ }
+ 
+ void write_dpc_regs(void* opaque, uint32_t address, uint32_t value, uint32_t mask)
