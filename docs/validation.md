@@ -1530,12 +1530,18 @@ became 0.4.0).
   `video=` and `audio=` of the build machine. The installed cores on the same four:
   "audio_match=false, audio_samples=14744/14742, first_audio_difference=Some(0)" each time.
   The CD and PC-FX runs had a test program in the firmware's place, not a System Card or BIOS.
-- **Still open on the device:** Cycle1TextureTriangle was yellow alone on Panfrost at frames
+- **Was open on the device:** Cycle1TextureTriangle was yellow alone on Panfrost at frames
   120 and 600, with 20261124-1 and 20261124-2 alike (`video=bd8cde6eea2a66e5` each time, the
   frame it, Cycle1ShadeTriangle and HelloWorldRDP gave on softpipe), and in the player: its
   background and nothing on it, and the earlier note that this test draws was its speed, not
   its picture. The cause was found in the build machine and 20261124-3 draws it there
-  ("Nintendo 64: tests that drew their background alone" above); not yet run on the device.
+  ("Nintendo 64: tests that drew their background alone" above).
+- **20261124-3 on the device** (installed): Cycle1ShadeTriangle shows its eight shaded
+  triangles, Cycle1TextureTriangle its arrows and diamonds and HelloWorldRDP its five lines of
+  text at frame 120, each "video and audio continuation match"; the texture test shows the
+  same in the player, started from DSlot without a resume state. The cube test still draws
+  its six cubes. N64NICCC at 720 frames matches, and in the player the core takes 12.3 to
+  13.9 ms a frame on average, with 7 frames of 1680 over 16.7 ms: full speed still.
 
 ## Save states that keep the sound: PC Engine, PC Engine CD and PC-FX (2026-12-12)
 
